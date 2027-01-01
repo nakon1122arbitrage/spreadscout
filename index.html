@@ -60,7 +60,7 @@ nav button{border:0;background:none;color:var(--dim);font-size:.72rem}nav button
 <label>Trade amount ($)<input id="amt" type="number" inputmode="decimal" value="1000" min="0"></label>
 <label>Fee per trade (%)<input id="fee" type="number" inputmode="decimal" value="0.1" min="0" step="0.01"></label>
 <label>Minimum net gain (%)<input id="min" type="number" inputmode="decimal" value="-1" step="0.1"></label>
-<label>Min 24h volume ($ million)<input id="vol" type="number" inputmode="decimal" value="0" min="0"></label>
+<label>Min 24h volume ($ million)<input id="vol" type="number" inputmode="decimal" value="0.1" min="0"></label>
 <label>Sort by<select id="sort"><option value="net">Net gain</option><option value="fund">Funding</option><option value="left">Next funding time</option><option value="vol">Volume</option></select></label>
 <label id="holdbox">Holding time<select id="hold"><option value="0">Until first payment</option><option value="8">8 hours</option><option value="24" selected>24 hours</option><option value="72">3 days</option></select></label>
 <label class="pd">Alert at a move of (%)<input id="move" type="number" inputmode="decimal" value="2" min="0.5" step="0.5"></label>
@@ -113,20 +113,20 @@ const sources={
     const [s,f]=await Promise.all([get('https://api.mexc.com/api/v3/ticker/24hr'),get(m+'ticker')]);
     if(!mxH){
       const h={};
-      for(let i=0;i<C.length;i+=10)await Promise.all(C.slice(i,i+10).map(async c=>{try{h[c]=(await get(m+'funding_rate/'+c+'_USDT')).data.collectCycle}catch{}}));
+      for(let i=0;i<40;i+=10)await Promise.all(C.slice(i,i+10).map(async c=>{try{h[c]=(await get(m+'funding_rate/'+c+'_USDT')).data.collectCycle}catch{}}));
       mxH=h;
     }
     watch('MEXC',s.map(o=>[o.symbol,+o.lastPrice]));
     const S=by(s,'symbol'), F=by(f.data,'symbol');
-    return each((c,k)=>{const a=S[k], b=F[c+'_USDT'];return one('MEXC',c,a.askPrice,a.bidPrice,b.ask1,b.bid1,b.fundingRate,mxH[c],b.amount24,a.quoteVolume)});
+    return each((c,k)=>{const a=S[k], b=F[c+'_USDT']||{};return one('MEXC',c,a.askPrice,a.bidPrice,b.ask1,b.bid1,b.fundingRate,mxH[c],b.amount24,a.quoteVolume)});
   },
   async Gate(){
     const u='https://api.gateio.ws/api/v4/';
     const [s,f,k]=await Promise.all([get(u+'spot/tickers'),get(u+'futures/usdt/tickers'),get(u+'futures/usdt/contracts')]);
     if(!gtC||tick%20===0)gtC=await get(u+'spot/currencies').then(d=>by(d,'currency')).catch(()=>null);
     const S=by(s,'currency_pair'), F=by(f,'contract'), K=by(k,'name');
-    return each(c=>{const p=c+'_USDT', a=S[p], b=F[p], w=gtC?.[c];
-      return {...one('Gate',c,a.lowest_ask,a.highest_bid,b.lowest_ask,b.highest_bid,b.funding_rate,K[p].funding_interval/3600,b.volume_24h_quote,a.quote_volume),dep:w&&!w.deposit_disabled,wd:w&&!w.withdraw_disabled}});
+    return each(c=>{const p=c+'_USDT', a=S[p], b=F[p]||{}, w=gtC?.[c];
+      return {...one('Gate',c,a.lowest_ask,a.highest_bid,b.lowest_ask,b.highest_bid,b.funding_rate,K[p]?.funding_interval/3600,b.volume_24h_quote,a.quote_volume),dep:w&&!w.deposit_disabled,wd:w&&!w.withdraw_disabled}});
   },
   async KuCoin(){
     const u='https://api.kucoin.com/api/', f1='https://api-futures.kucoin.com/api/v1/';
@@ -134,19 +134,19 @@ const sources={
     if(!kuC||tick%20===0)kuC=await get(u+'v3/currencies').then(d=>by(d.data,'currency')).catch(()=>null);
     const S=by(s.data.ticker,'symbol'), K=by(k.data,'symbol'), T=by(t.data,'symbol');
     return each(c=>{const m=(c==='BTC'?'XBT':c)+'USDTM', a=S[c+'-USDT'], n=kuC?.[c]?.chains;
-      return {...one('KuCoin',c,a.sell,a.buy,T[m].bestAskPrice,T[m].bestBidPrice,K[m].fundingFeeRate,K[m].fundingRateGranularity/36e5,K[m].turnoverOf24h,a.volValue),dep:n?.some(x=>x.isDepositEnabled),wd:n?.some(x=>x.isWithdrawEnabled)}});
+      return {...one('KuCoin',c,a.sell,a.buy,T[m]?.bestAskPrice,T[m]?.bestBidPrice,K[m]?.fundingFeeRate,K[m]?.fundingRateGranularity/36e5,K[m]?.turnoverOf24h,a.volValue),dep:n?.some(x=>x.isDepositEnabled),wd:n?.some(x=>x.isWithdrawEnabled)}});
   },
   async BingX(){
     const u='https://open-api.bingx.com/openApi/';
     const [s,f,p]=(await Promise.all([get(u+'spot/v1/ticker/24hr?timestamp='+Date.now()),get(u+'swap/v2/quote/ticker'),get(u+'swap/v2/quote/premiumIndex')])).map(d=>by(d.data,'symbol'));
-    return each(c=>{const k=c+'-USDT';return one('BingX',c,s[k].askPrice,s[k].bidPrice,f[k].askPrice,f[k].bidPrice,p[k].lastFundingRate,p[k].fundingIntervalHours,f[k].quoteVolume,s[k].quoteVolume)});
+    return each(c=>{const k=c+'-USDT';return one('BingX',c,s[k].askPrice,s[k].bidPrice,f[k]?.askPrice,f[k]?.bidPrice,p[k]?.lastFundingRate,p[k]?.fundingIntervalHours,f[k]?.quoteVolume,s[k].quoteVolume)});
   },
   async WhiteBIT(){
     const u='https://whitebit.com/api/';
     const [s,f]=await Promise.all([get(u+'v1/public/tickers'),get(u+'v4/public/futures')]);
     if(!wbC||tick%20===0)wbC=await get(u+'v4/public/assets').catch(()=>null);
     const F=by(f.result.filter(x=>x.money_currency==='USDT'),'stock_currency');
-    return each(c=>{const a=s.result[c+'_USDT'].ticker, b=F[c], w=wbC?.[c];
+    return each(c=>{const a=s.result[c+'_USDT'].ticker, b=F[c]||{}, w=wbC?.[c];
       return {...one('WhiteBIT',c,a.ask,a.bid,b.ask,b.bid,b.funding_rate,b.funding_interval_minutes/60,b.money_volume,a.deal),dep:w?.can_deposit,wd:w?.can_withdraw}});
   },
   async Binance(){
@@ -155,22 +155,22 @@ const sources={
     if(!bVol||tick%20===0)bVol=by(await get(s1+'24hr?type=MINI'),'symbol');
     const [s,f,b,p]=(await Promise.all([get(s1+'bookTicker'),get(f1+'ticker/24hr'),get(f1+'ticker/bookTicker'),get(f1+'premiumIndex')])).map(l=>by(l,'symbol'));
     watch('Binance',Object.values(s).map(o=>[o.symbol,o.bidPrice>0&&o.askPrice>0?(+o.bidPrice + +o.askPrice)/2:0]));
-    return each((c,k)=>one('Binance',c,s[k].askPrice,s[k].bidPrice,b[k].askPrice,b[k].bidPrice,p[k].lastFundingRate,bInfo[k]?.fundingIntervalHours,f[k].quoteVolume,bVol[k].quoteVolume));
+    return each((c,k)=>one('Binance',c,s[k].askPrice,s[k].bidPrice,b[k]?.askPrice,b[k]?.bidPrice,p[k]?.lastFundingRate,bInfo[k]?.fundingIntervalHours,f[k]?.quoteVolume,bVol[k].quoteVolume));
   },
   async Bybit(){
     const u='https://api.bybit.com/v5/market/tickers?category=';
     const [s,f]=(await Promise.all([get(u+'spot'),get(u+'linear')])).map(d=>by(d.result.list,'symbol'));
-    return each((c,k)=>one('Bybit',c,s[k].ask1Price,s[k].bid1Price,f[k].ask1Price,f[k].bid1Price,f[k].fundingRate,f[k].fundingIntervalHour,f[k].turnover24h,s[k].turnover24h));
+    return each((c,k)=>{const g=f[k]||{};return one('Bybit',c,s[k].ask1Price,s[k].bid1Price,g.ask1Price,g.bid1Price,g.fundingRate,g.fundingIntervalHour,g.turnover24h,s[k].turnover24h)});
   },
   async OKX(){
     const u='https://www.okx.com/api/v5/';
     const [s,f]=(await Promise.all([get(u+'market/tickers?instType=SPOT'),get(u+'market/tickers?instType=SWAP')])).map(d=>by(d.data,'instId'));
     if(!oFund||tick%20===0){
       const n={};
-      await Promise.all(C.map(async c=>{try{n[c]=(await get(u+'public/funding-rate?instId='+c+'-USDT-SWAP')).data[0]}catch{}}));
+      await Promise.all(C.slice(0,40).map(async c=>{try{n[c]=(await get(u+'public/funding-rate?instId='+c+'-USDT-SWAP')).data[0]}catch{}}));
       oFund=n;
     }
-    return each(c=>{const a=s[c+'-USDT'], b=f[c+'-USDT-SWAP'], d=oFund[c];
+    return each(c=>{const a=s[c+'-USDT'], d=oFund[c]||{}, b=(oFund[c]&&f[c+'-USDT-SWAP'])||{};
       return one('OKX',c,a.askPx,a.bidPx,b.askPx,b.bidPx,d.fundingRate,(d.nextFundingTime-d.fundingTime)/36e5,b.volCcy24h*b.last,a.volCcy24h)});
   },
   async Bitget(){
@@ -178,7 +178,7 @@ const sources={
     gInfo||=by((await get(u+'mix/market/contracts?productType=USDT-FUTURES')).data,'symbol');
     if(!gCoins||tick%20===0)gCoins=await get(u+'spot/public/coins').then(d=>by(d.data,'coin')).catch(()=>null);
     const [s,f]=(await Promise.all([get(u+'spot/market/tickers'),get(u+'mix/market/tickers?productType=USDT-FUTURES')])).map(d=>by(d.data,'symbol'));
-    return each((c,k)=>({...one('Bitget',c,s[k].askPr,s[k].bidPr,f[k].askPr,f[k].bidPr,f[k].fundingRate,gInfo[k]?.fundInterval,f[k].usdtVolume,s[k].usdtVolume),
+    return each((c,k)=>({...one('Bitget',c,s[k].askPr,s[k].bidPr,f[k]?.askPr,f[k]?.bidPr,f[k]?.fundingRate,gInfo[k]?.fundInterval,f[k]?.usdtVolume,s[k].usdtVolume),
       dep:gCoins?.[c]?.chains.some(n=>n.rechargeable==='true'),wd:gCoins?.[c]?.chains.some(n=>n.withdrawable==='true')}));
   }
 };
@@ -188,7 +188,7 @@ async function refresh(){
   const res=await Promise.allSettled(cex.map(x=>off.has(x)?Promise.resolve([]):sources[x]()));
   const ok=[], bad=[], got={};
   res.forEach((r,i)=>{
-    const v=r.status==='fulfilled'?r.value.filter(e=>e.sa>0&&e.sb>0&&e.fa>0&&e.fb>0&&isFinite(e.r)):[];
+    const v=r.status==='fulfilled'?r.value.filter(e=>e.sa>0&&e.sb>0):[];
     if(v.length){ok.push(cex[i]);v.forEach(e=>(got[e.c]||=[]).push(e))}
     else if(!off.has(cex[i]))bad.push(cex[i]);
   });
@@ -202,12 +202,12 @@ async function refresh(){
       if(ph[c].length>21)ph[c].shift();
     }else{ph[c]=[];src[c]=null}
     for(const a of fd[c])for(const b of fd[c]){
-      const add=(t,buy,sell,vol)=>buy>0&&sell>0&&rows.push({t,c,a:a.x,b:b.x,p:buy,g:(sell/buy-1)*100,fa:a.r,fb:b.r,h:b.h,vol});
+      const add=(t,buy,sell,vol)=>buy>0&&sell>0&&sell<buy*1.2&&rows.push({t,c,a:a.x,b:b.x,p:buy,g:(sell/buy-1)*100,fa:a.r,fb:b.r,h:b.h,vol});
       add(1,a.sa,b.fb,Math.min(a.sv,b.v));
       if(a!==b){add(0,a.sa,b.sb,Math.min(a.sv,b.sv));add(2,a.fa,b.fb,Math.min(a.v,b.v))}
     }
   }
-  $('status').textContent=(ok.length?'Live from '+ok.join(', ')+' at '+new Date().toLocaleTimeString()+'.':'No exchange connected.')+(bad.length?' Not connected: '+bad.join(', ')+'.':'');
+  $('status').textContent=C.length+' coins. '+(ok.length?'Live from '+ok.join(', ')+' at '+new Date().toLocaleTimeString()+'.':'No exchange connected.')+(bad.length?' Not connected: '+bad.join(', ')+'.':'');
   tick++; busy=false; render(); notify();
 }
 cex.forEach(x=>$('ex').add(new Option(x,x)));
@@ -239,12 +239,12 @@ function pumps(q){
   }).join('');
 }
 function cexTab(q,ex){
-  const c=C.find(k=>k.includes(q)), now=Date.now();
+  const c=C.find(k=>k===q)||C.find(k=>k.includes(q)), now=Date.now();
   if(!c)return '<li>No coin matches. Try BTC or ETH.</li>';
   return fd[c].filter(p=>!ex||p.x===ex).map(p=>`<li><div class="row big"><span>${p.x}</span><span>${c}</span></div>
     <div class="row"><span>Spot</span><span>${price(p.sa)}</span></div>
-    <div class="row"><span>Futures</span><span>${price(p.fa)}</span></div>
-    <div class="row"><small>Funding ${p.r.toFixed(4)}% every ${p.h}h</small><small>next in ${dur(p.h*36e5-now%(p.h*36e5))}</small></div>
+    <div class="row"><span>Futures</span><span>${p.fa>0?price(p.fa):'none'}</span></div>
+    ${isFinite(p.r)?`<div class="row"><small>Funding ${p.r.toFixed(4)}% every ${p.h}h</small><small>next in ${dur(p.h*36e5-now%(p.h*36e5))}</small></div>`:''}
     <div class="row"><small>24h spot volume</small><small>$${p.sv.toFixed(1)}M</small></div>
     ${wallet(c,p.x)}</li>`).join('')||'<li>No data from this exchange yet.</li>';
 }
@@ -269,7 +269,8 @@ function funding(q,ex,amt,f,min,vol,key){
   for(const c in fd){
     if(!match(c,q))continue;
     let best;
-    for(const a of fd[c])for(const b of fd[c]){
+    const L=fd[c].filter(p=>p.fa>0&&isFinite(p.r));
+    for(const a of L)for(const b of L){
       const v=Math.min(a.v,b.v);
       if(a===b||v<vol||(ex&&a.x!==ex&&b.x!==ex))continue;
       const first=Math.min(left(a),left(b)), end=now+(H?H*36e5:first);
@@ -357,7 +358,7 @@ async function lookup(a){
 let dexBusy=false;
 const okAddr=x=>/^(0x[0-9a-fA-F]{40}|[1-9A-HJ-NP-Za-km-z]{32,44})$/.test(x||'');
 function autoTokens(){
-  return C.flatMap(c=>{
+  return C.slice(0,40).flatMap(c=>{
     if(tokens.some(t=>t.s===c))return [];
     const l=[...(gCoins?.[c]?.chains||[]),...(kuC?.[c]?.chains||[])].filter(x=>okAddr(x.contractAddress));
     const p=l.find(x=>/erc20/i.test(x.chain||x.chainName))||l[0];
@@ -506,9 +507,20 @@ $('scan').onclick=()=>{refresh();$('top').scrollIntoView({block:'center'})};
 $('savecfg').onclick=()=>{keep('cfg',Object.fromEntries(['amt','fee','min','vol','alertAt'].map(k=>[k,$(k).value])));toast('Settings saved')};
 clock();setInterval(clock,1000);
 chart();setInterval(()=>document.hidden||chart(),30000);
+async function loadCoins(){
+  const got=await Promise.allSettled([
+    get('https://api.gateio.ws/api/v4/spot/tickers').then(l=>l.map(x=>x.currency_pair).filter(p=>p.endsWith('_USDT')).map(p=>p.slice(0,-5))),
+    get('https://api.bybit.com/v5/market/tickers?category=spot').then(d=>d.result.list.map(x=>x.symbol).filter(p=>p.endsWith('USDT')).map(p=>p.slice(0,-4)))
+  ]);
+  const have=new Set(C);
+  for(const c of got.flatMap(r=>r.value||[])){
+    if(have.has(c)||!/^[A-Z0-9]{1,15}$/.test(c)||/\d[LS]$/.test(c))continue;
+    have.add(c);C.push(c);fd[c]=[];
+  }
+}
 setInterval(refresh,15000);
 render();
-refresh();
+loadCoins().then(refresh);
 dexRefresh();
 setInterval(dexRefresh,30000);
 </script>
