@@ -118,5 +118,5 @@ function render(){
 $('go').onclick=()=>{query=$('q').value.trim();data=null;$('status').textContent='Searching…';render();load()};
 $('q').onkeydown=e=>{if(e.key==='Enter')$('go').click()};
 ['net','dir','amt','min','dex','cex','gas','wf'].forEach(i=>$(i).oninput=render);
-setInterval(load,15000);
+setInterval(load,30000);
 </script></body></html>

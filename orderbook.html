@@ -128,6 +128,6 @@ $('routes').onclick=e=>{const t=e.target.closest('[data-a]');if(!t)return;picked
   if(!/^[A-Z0-9]{1,15}$/.test(c))return;
   coin=c;pair=$('pair').value;books={};picked=false;$('status').textContent='Loading order books…';render();load();
 });
-setInterval(load,5000);setInterval(()=>wal={},300000);
+setInterval(load,10000);setInterval(()=>wal={},300000);
 load();
 </script></body></html>

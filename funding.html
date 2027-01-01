@@ -9,12 +9,13 @@ input,select,button{width:100%;font:inherit;color:var(--text);background:var(--b
 table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:.8rem}td,th{padding:7px 5px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--dim)}
 .up{color:var(--acc)}.down{color:var(--down)}svg{width:100%}
 #toast{position:fixed;left:10px;right:10px;bottom:16px;background:var(--card);border:1px solid var(--acc);border-radius:12px;padding:12px;display:none}
+.card{content-visibility:auto;contain-intrinsic-size:auto 300px}button,select,td[data-c]{touch-action:manipulation}
 </style></head><body><main>
 <a href="./">← Back to scanner</a><h1>% Funding Section</h1><small>Rates shown per 8 hours, so exchanges can be compared. <span id="clock"></span></small>
 <div class="grid" id="stats"></div>
 <div class="grid"><input id="q" placeholder="Search or add coin"><select id="ex"><option value="">All exchanges</option></select></div>
 <p id="status">Loading funding rates…</p>
-<div class="card"><h2>🏆 Top funding opportunities</h2><table id="opps"></table><button id="more">Show 50 more</button><small>Long the low rate, short the high rate. Tap a coin for details.</small></div>
+<div class="card"><h2>🏆 Top funding opportunities</h2><table id="opps"></table><button id="more">Show 20 more</button><small>Long the low rate, short the high rate. Tap a coin for details.</small></div>
 <div class="card" id="detail"><h2>🔁 Compare one coin</h2><select id="coin"></select><table id="diff"></table></div>
 <div class="card"><h2>🧮 Profit calculator</h2><div class="grid"><label>Size per side ($)<input id="size" type="number" value="1000"></label><label>Hold (hours)<input id="hours" type="number" value="24"></label><label>Fee per trade (%)<input id="fee" type="number" value="0.05" step="0.01"></label></div><div id="calc"></div></div>
 <div class="card"><h2>📈 Funding history</h2><select id="range"><option value="1">Last 24 hours</option><option value="7" selected>Last 7 days</option><option value="30">Last 30 days</option></select><svg id="chart" viewBox="0 0 600 220"></svg><table id="hist"></table></div>
@@ -81,7 +82,7 @@ const HIST={
 const LINK={Binance:'www.binance.com/en/futures/#USDT',Bybit:'www.bybit.com/trade/usdt/#USDT',OKX:'www.okx.com/trade-swap/#-usdt-swap',Bitget:'www.bitget.com/futures/usdt/#USDT',Gate:'www.gate.io/futures/USDT/#_USDT',KuCoin:'www.kucoin.com/trade/futures/#USDTM',MEXC:'www.mexc.com/futures/#_USDT',Hyperliquid:'app.hyperliquid.xyz/trade/#'};
 Object.assign(LINK,{BingX:'bingx.com/en/perpetual/#-USDT',HTX:'www.htx.com/futures/linear_swap/exchange#contract_code=#-USDT',Aster:'www.asterdex.com','Phemex≈':'phemex.com','trade.xyz':'trade.xyz','Lighter≈':'app.lighter.xyz','Backpack≈':'backpack.exchange','Orderly≈':'orderly.network','Pacifica≈':'app.pacifica.fi','dYdX≈':'dydx.trade',Paradex:'app.paradex.trade',Extended:'app.extended.exchange'});
 const COL={Binance:'#f3ba2f',Bybit:'#3aa0ff',OKX:'#eef5ff',Gate:'#c77dff',Hyperliquid:'#22e27a'};
-let shown=50, data={}, busy=false, ac, coin='BTC';
+let shown=20, typing, data={}, busy=false, ac, coin='BTC';
 const names=Object.keys(SRC);
 names.forEach(x=>$('ex').add(new Option(x)));
 const pc=v=>`<span class="${v<0?'down':'up'}">${v>0?'+':''}${v.toFixed(4)}%</span>`;
@@ -107,6 +108,14 @@ function alerts(){
   log.length=Math.min(log.length,20);
   if(log.length)$('alerts').innerHTML=log.join('<br>');
 }
+function detail(){
+  const l=list(coin).sort((a,b)=>r8(a)-r8(b));
+  $('diff').innerHTML='<tr><th>Exchange</th><th>Rate</th><th>Difference from lowest</th><th>Next</th></tr>'+l.map(p=>`<tr><td>${p.x}</td><td>${pc(r8(p))}</td><td>${(r8(p)-r8(l[0])).toFixed(4)}%</td><td data-n="${p.next}">${left(p.next)}</td></tr>`).join('');
+  const b=best(sane(l)), size=+$('size').value||0;
+  if(b){const gain=size*b.spread/100*(+$('hours').value||0)/8, fees=size*4*(+$('fee').value||0)/100;
+    $('calc').innerHTML=`${coin}: long ${b.lo.x}, short ${b.hi.x}<br>Funding: $${gain.toFixed(2)} · Fees: $${fees.toFixed(2)}<span class="big ${gain<fees?'down':'up'}">Estimated net: $${(gain-fees).toFixed(2)}</span><small>Assumes rates stay the same. Price gap and slippage not included.</small>`}
+  else $('calc').textContent='Need this coin on two exchanges.';
+}
 function render(){
   index();
   const q=$('q').value.trim().toUpperCase(), ex=$('ex').value, coins=C.filter(c=>c.includes(q));
@@ -116,17 +125,12 @@ function render(){
   $('stats').innerHTML=hi?card('Top funding rate',hi.c+' · '+hi.x,pc(r8(hi)))+card('Lowest funding rate',lo.c+' · '+lo.x,pc(r8(lo)))+card('Average rate',all.length+' markets',pc(all.reduce((t,p)=>t+r8(p),0)/all.length))+card('Next funding',nx.c+' · '+nx.x,`<span data-n="${nx.next}">${left(nx.next)}</span>`):'';
   const opps=coins.map(c=>{const l=sane(list(c)),b=best(l);return b&&(!ex||b.lo.x===ex||b.hi.x===ex)&&{c,...b}}).filter(Boolean).sort((a,b)=>b.spread-a.spread);
   const total=opps.length;opps.splice(shown);
-  $('more').textContent=total>shown?`Show 50 more (${total-shown} left)`:`All ${total} shown`;
+  $('more').textContent=total>shown?`Show 20 more (${total-shown} left)`:`All ${total} shown`;
   $('opps').innerHTML='<tr><th>Coin</th><th>Spread</th><th>Long (low)</th><th>Short (high)</th><th>Price gap</th><th>Trade</th></tr>'+opps.map(o=>{const g=(o.hi.px/o.lo.px-1)*100;return`<tr><td data-c="${o.c}"><b>${o.c}</b></td><td class="up">${o.spread.toFixed(4)}%</td><td>${o.lo.x}<br>${pc(r8(o.lo))}</td><td>${o.hi.x}<br>${pc(r8(o.hi))}</td><td>${g.toFixed(2)}%${Math.abs(g)>.5?' ⚠':''}</td><td>${go(o.lo.x,o.c,'Long')}<br>${go(o.hi.x,o.c,'Short')}</td></tr>`}).join('');
-  const l=list(coin).sort((a,b)=>r8(a)-r8(b));
-  $('diff').innerHTML='<tr><th>Exchange</th><th>Rate</th><th>Difference from lowest</th><th>Next</th></tr>'+l.map(p=>`<tr><td>${p.x}</td><td>${pc(r8(p))}</td><td>${(r8(p)-r8(l[0])).toFixed(4)}%</td><td data-n="${p.next}">${left(p.next)}</td></tr>`).join('');
-  const b=best(sane(l)), size=+$('size').value||0;
-  if(b){const gain=size*b.spread/100*(+$('hours').value||0)/8, fees=size*4*(+$('fee').value||0)/100;
-    $('calc').innerHTML=`${coin}: long ${b.lo.x}, short ${b.hi.x}<br>Funding: $${gain.toFixed(2)} · Fees: $${fees.toFixed(2)}<span class="big ${gain<fees?'down':'up'}">Estimated net: $${(gain-fees).toFixed(2)}</span><small>Assumes rates stay the same. Price gap and slippage not included.</small>`}
-  else $('calc').textContent='Need this coin on two exchanges.';
-  $('rates').innerHTML='<tr><th>#</th><th>Coin</th><th>Exchange</th><th>Rate</th><th>Next funding</th></tr>'+all.slice(0,shown*2).map((p,i)=>`<tr><td>${i+1}</td><td data-c="${p.c}"><b>${p.c}</b></td><td>${p.x}</td><td>${pc(r8(p))}</td><td data-n="${p.next}">${left(p.next)}</td></tr>`).join('');
+  detail();
+  $('rates').innerHTML='<tr><th>#</th><th>Coin</th><th>Exchange</th><th>Rate</th><th>Next funding</th></tr>'+all.slice(0,20).map((p,i)=>`<tr><td>${i+1}</td><td data-c="${p.c}"><b>${p.c}</b></td><td>${p.x}</td><td>${pc(r8(p))}</td><td data-n="${p.next}">${left(p.next)}</td></tr>`).join('');
   const cols=names.filter(x=>data[x]?.length&&(!ex||x===ex));
-  const hc=q?coins.slice(0,40):opps.slice(0,50).map(o=>o.c).concat('BTC','ETH','SOL');
+  const hc=q?coins.slice(0,15):opps.slice(0,15).map(o=>o.c).concat('BTC','ETH','SOL');
   $('heat').innerHTML='<tr><th>Coin</th>'+cols.map(x=>`<th>${x}</th>`).join('')+'</tr>'+hc.map(c=>`<tr><td data-c="${c}"><b>${c}</b></td>${cols.map(x=>{const p=list(c).find(p=>p.x===x);if(!p)return'<td>—</td>';const v=r8(p);return`<td style="background:rgba(${v<0?'255,93,108':'34,226,122'},${Math.min(.75,.15+Math.abs(v)*10)})">${v.toFixed(3)}</td>`}).join('')}</tr>`).join('');
 }
 async function history(){
@@ -146,19 +150,20 @@ async function refresh(){
   $('status').textContent=`${names.length-bad.length} exchanges live.`+(bad.length?' Not connected: '+bad.join(', '):'');
   busy=false;$('status').textContent+=` ${C.length} coins.`;fill();render();alerts();
 }
-function pick(c){coin=c;$('coin').value=c;render();history()}
-const fill=()=>{$('coin').innerHTML=C.map(c=>`<option>${c}</option>`).join('');$('coin').value=coin};
+function pick(c){coin=c;$('coin').value=c;detail();setTimeout(history,50)}
+let filled=0;
+const fill=()=>{if(filled===C.length)return;filled=C.length;$('coin').innerHTML=C.map(c=>`<option>${c}</option>`).join('');$('coin').value=coin};
 fill();
 document.addEventListener('click',e=>{const c=e.target.closest('[data-c]')?.dataset.c;if(c){pick(c);$('detail').scrollIntoView()}});
-$('more').onclick=()=>{shown+=50;render()};
+$('more').onclick=()=>{shown+=20;render()};
 $('coin').onchange=()=>pick($('coin').value);
 $('range').onchange=history;
-['q','ex','size','hours','fee'].forEach(i=>$(i).oninput=render);
+['q','ex','size','hours','fee'].forEach(i=>$(i).oninput=()=>{clearTimeout(typing);typing=setTimeout(render,350)});
 $('q').onchange=()=>{const c=$('q').value.trim().toUpperCase();if(/^[A-Z0-9]{2,15}$/.test(c)&&!C.includes(c)){C.push(c);keep('fcoins',load('fcoins',[]).concat(c));fill();refresh()}};
 $('th').value=load('fth',.05);
 $('th').onchange=()=>{keep('fth',+$('th').value);alerted.clear();alerts()};
 $('sound').onclick=()=>{ac=ac?null:new AudioContext();$('sound').textContent=ac?'🔔 Sound on':'🔕 Sound off'};
 setInterval(()=>{$('clock').textContent=new Date().toLocaleTimeString('en-US',{timeZone:'Asia/Karachi'})+' PKT';document.querySelectorAll('[data-n]').forEach(e=>e.textContent=left(+e.dataset.n))},1000);
-setInterval(refresh,30000);setInterval(history,300000);
+setInterval(refresh,60000);setInterval(history,300000);
 refresh();history();
 </script></body></html>

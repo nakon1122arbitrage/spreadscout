@@ -103,7 +103,7 @@ const get=async u=>{
 const by=(l,k)=>Object.fromEntries(l.map(o=>[o[k],o]));
 const one=(x,c,sa,sb,fa,fb,r,h,v,sv)=>({x,c,sa:+sa,sb:+sb,fa:+fa,fb:+fb,r:r*100,h:+h||8,v:v/1e6,sv:sv/1e6});
 const each=fn=>C.flatMap(c=>{try{return[fn(c,c+'USDT')]}catch{return[]}});
-let aInfo, mxH, gtC, kuC, wbC, bVol, oFund, bInfo, gInfo, gCoins, tab=0, paused=false, tick=0, busy=false;
+let typing, aInfo, mxH, gtC, kuC, wbC, bVol, oFund, bInfo, gInfo, gCoins, tab=0, paused=false, tick=0, busy=false;
 const hist={};
 function watch(x,l){
   for(const [s,p] of l){
@@ -419,7 +419,7 @@ function funding(q,ex,amt,f,min,vol,key){
     }
     if(best&&best.net>=min)out.push(best);
   }
-  out.sort((x,y)=>(key==='left'?x.left-y.left:y[key]-x[key])||y.net-x.net).slice(0,60);
+  out.sort((x,y)=>(key==='left'?x.left-y.left:y[key]-x[key])||y.net-x.net).slice(0,40);
   const money=p=>`<span class="${p<0?'down':'up'}">${p<0?'−':'+'}$${Math.abs(amt*p/100).toFixed(2)}</span>`;
   const leg=(side,p,get,n)=>`<div class="row"><span>${side} on ${p.x}</span><span class="${get<0?'down':'up'}">you ${get<0?'pay':'get'} ${Math.abs(get).toFixed(3)}%</span></div>
     <div class="row"><small>Every ${p.h}h, next in ${dur(left(p))}</small><small>payments: ${n}</small></div>`;
@@ -578,7 +578,7 @@ function draw(){
       return{...r,sell,fund,left,net:sell*(1-f)/(r.p*(1+f))-1}})
     .filter(r=>r.net*100>=min)
     .sort((x,y)=>(key==='left'?(fut?x.left-y.left:0):y[key]-x[key])||y.net-x.net);
-  $('list').innerHTML=list.map(r=>{
+  $('list').innerHTML=list.slice(0,$('list').classList.contains('all')?40:10).map(r=>{
     const cls=r.net<0?'down':'up';
     return `<li data-s="${r.t}|${r.c}|${r.a}|${r.b}"><div class="row big"><span>${r.c}</span><span class="${cls}">${(r.net*100).toFixed(2)}%</span></div>
     <div class="row"><span>Buy on ${r.a}</span><span>${price(r.p)}</span></div>
@@ -589,7 +589,7 @@ function draw(){
     <div class="row"><small>24h volume</small><small>${r.vol>=0?'$'+r.vol.toFixed(1)+'M':'unknown'}</small></div>${wallet(r.c,r.a)}${r.a===r.b?'':wallet(r.c,r.b)}${blocked(r)}</li>`;
   }).join('')||'<li>No gaps match. Lower the minimum gain or clear a filter.</li>';
 }
-['q','ex','amt','fee','min','vol','sort','hold','move','win','dir'].forEach(id=>$(id).addEventListener('input',render));
+['q','ex','amt','fee','min','vol','sort','hold','move','win','dir'].forEach(id=>$(id).addEventListener('input',()=>{clearTimeout(typing);typing=setTimeout(render,350)}));
 $('pause').onclick=()=>{paused=!paused;$('pause').textContent=paused?'Resume':'Pause'};
 const TRADE={Binance:'www.binance.com/en/trade/#_USDT',Bybit:'www.bybit.com/trade/spot/#/USDT',OKX:'www.okx.com/trade-spot/#-USDT',Bitget:'www.bitget.com/spot/#USDT',MEXC:'www.mexc.com/exchange/#_USDT',Gate:'www.gate.io/trade/#_USDT',KuCoin:'www.kucoin.com/trade/#-USDT',BingX:'bingx.com/en/spot/#USDT',WhiteBIT:'whitebit.com/trade/#-USDT',Aster:'www.asterdex.com',Hyperliquid:'app.hyperliquid.xyz/trade/#',HTX:'www.htx.com/trade/#_usdt',Kraken:'pro.kraken.com/app/trade/#-usdt',Poloniex:'poloniex.com/trade/#_USDT',XT:'www.xt.com/en/trade/#_usdt',Upbit:'upbit.com/exchange?code=CRIX.UPBIT.USDT-#','LBank≈':'www.lbank.com/trade/#_usdt'};
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
@@ -679,7 +679,7 @@ $('badd').onclick=()=>{
   const c=$('bname').value.trim().toUpperCase();
   if(/^[A-Z0-9]{1,15}$/.test(c)){block(c);$('bname').value=''}
 };
-$('more').onclick=()=>{$('more').textContent=$('list').classList.toggle('all')?'Show fewer':'Show more results'};
+$('more').onclick=()=>{$('more').textContent=$('list').classList.toggle('all')?'Show fewer':'Show more results';render()};
 showBanned();
 const born=load('born',{});
 function mark(k){
@@ -691,12 +691,14 @@ function age(t){const s=Math.max(0,Math.floor((Date.now()-t)/1000)),h=Math.floor
 const when=t=>new Date(t).toLocaleString('en-US',{timeZone:'Asia/Karachi',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit',hour12:true})+' PKT';
 // a timer is removed only when fresh data shows the signal has gone
 function stamp(){
-  const f=(+$('fee').value||0)/100, min=+$('min').value||0, live=new Set();
+  const f=(+$('fee').value||0)/100, min=+$('min').value||0, live=new Set(), fresh=[];
   for(const r of rows){
     const net=((1+r.g/100)*(1-f)/(1+f)-1)*100, k=r.t+'|'+r.c+'|'+r.a+'|'+r.b;
-    if(net>=min){live.add(k);if(net>0)mark(k)}
+    if(net>=min){live.add(k);if(net>0)fresh.push([net,k])}
   }
   const need=Math.max(.5,+$('move').value||0), n=+$('win').value||20;
+  fresh.sort((a,b)=>b[0]-a[0]).slice(0,300).forEach(e=>mark(e[1]));
+  for(const k in born)if(live.has(k))born[k][1]=Date.now();
   for(const h in hist){
     const a=hist[h].slice(-n-1), ch=(a[a.length-1]/a[0]-1)*100, [x,c]=h.split(' ');
     if(Math.abs(ch)>=need){const k='5|'+x+'|'+c+'|'+(ch<0?'d':'p');live.add(k);mark(k)}
@@ -727,7 +729,7 @@ function setMode(m){
 }
 $('modes').onclick=e=>{const m=e.target.dataset.m;if(m)setMode(m)};
 setMode(load('mode','cex'));
-setInterval(refresh,15000);
+setInterval(refresh,30000);
 render();
 loadCoins().then(refresh);
 dexRefresh();
