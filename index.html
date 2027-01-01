@@ -411,7 +411,7 @@ function funding(q,ex,amt,f,min,vol,key){
     const L=fd[c].filter(p=>p.fa>0&&isFinite(p.r));
     for(const a of L)for(const b of L){
       const v=Math.min(a.v,b.v);
-      if(a===b||!pairOk(a.x,b.x)||v<vol||(ex&&a.x!==ex&&b.x!==ex))continue;
+      if(a===b||Math.abs(b.r*8/b.h-a.r*8/a.h)<.01||!pairOk(a.x,b.x)||v<vol||(ex&&a.x!==ex&&b.x!==ex))continue;
       const first=Math.min(left(a),left(b)), end=now+(H?H*36e5:first);
       const n=p=>Math.floor(end/(p.h*36e5))-Math.floor(now/(p.h*36e5));
       const na=n(a), nb=n(b), fund=nb*b.r-na*a.r, net=fund-400*f;
@@ -421,7 +421,7 @@ function funding(q,ex,amt,f,min,vol,key){
   }
   out.sort((x,y)=>(key==='left'?x.left-y.left:y[key]-x[key])||y.net-x.net).slice(0,40);
   const money=p=>`<span class="${p<0?'down':'up'}">${p<0?'−':'+'}$${Math.abs(amt*p/100).toFixed(2)}</span>`;
-  const leg=(side,p,get,n)=>`<div class="row"><span>${side} on ${p.x}</span><span class="${get<0?'down':'up'}">you ${get<0?'pay':'get'} ${Math.abs(get).toFixed(3)}%</span></div>
+  const leg=(side,p,get,n)=>`<div class="row"><span>${side} on ${p.x} at ${price(side==='Long'?p.fa:p.fb)}</span><span class="${get<0?'down':'up'}">you ${get<0?'pay':'get'} ${Math.abs(get).toFixed(3)}%</span></div>
     <div class="row"><small>Every ${p.h}h, next in ${dur(left(p))}</small><small>payments: ${n}</small></div>`;
   return out.map(o=>`<li data-s="4|${o.c}|${o.a.x}|${o.b.x}"><div class="row big"><span>${o.c}</span><span class="${o.net<0?'down':'up'}">${o.net.toFixed(2)}%</span></div>
     ${leg('Long',o.a,-o.a.r,o.na)}${leg('Short',o.b,o.b.r,o.nb)}
