@@ -44,6 +44,7 @@ nav button{border:0;background:none;color:var(--dim);font-size:.72rem}nav button
 #list:not(.all)>li:nth-child(n+11){display:none}.ban{margin-top:8px}
 #modes{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:8px 0}
 body[data-mode="dex"] :is(.stats,#chartcard,#topcard,.menu a:not([href="dex.html"])),body[data-mode="cex"] .menu a[href="dex.html"],body:not([data-mode="mix"]) :is(.bar:has(#addr),.bar:has(#addr)+p,#msg){display:none}
+#list li>.age{display:block!important;font-size:.72rem;color:var(--dim);margin-top:4px;text-align:right}
 @media(min-width:900px){body{padding-left:160px}nav{inset:0 auto 0 0;width:160px;flex-direction:column}.stats{grid-template-columns:repeat(4,1fr)}}
 </style>
 </head>
@@ -229,7 +230,7 @@ async function refresh(){
     }
   }
   $('status').textContent=C.length+' coins. '+(ok.length?'Live from '+ok.join(', ')+' at '+new Date().toLocaleTimeString()+'.':'No exchange connected.')+(bad.length?' Not connected: '+bad.join(', ')+'.':'');
-  tick++; busy=false; render(); notify();
+  tick++; busy=false; stamp(); render(); notify();
 }
 cex.forEach(x=>$('ex').add(new Option(x,x)));
 types.forEach((name,i)=>{
@@ -255,7 +256,7 @@ function pumps(q){
   const hit=out.filter(o=>Math.abs(o.ch)>=need);
   return `<li>Watching ${count} markets. ${hit.length?hit.length+' moved '+need+'% or more.':'Nothing moved '+need+'% yet. Biggest moves now:'}</li>`+(hit.length?hit:out).slice(0,30).map(o=>{
     const w=gCoins?.[o.c]?.chains;
-    return `<li><div class="row big"><span>${o.c}</span><span class="${o.ch<0?'down':'up'}">${o.ch<0?'▼':'▲'} ${o.ch.toFixed(2)}%</span></div>
+    return `<li data-s="5|${o.x}|${o.c}|${o.ch<0?'d':'p'}"><div class="row big"><span>${o.c}</span><span class="${o.ch<0?'down':'up'}">${o.ch<0?'▼':'▲'} ${o.ch.toFixed(2)}%</span></div>
     <div class="row"><span>${o.x}</span><span>${price(o.from)} to ${price(o.to)}</span></div>
     <div class="row" ${mode==='dex'?'hidden':''}><small>Bitget</small><small>${openText(w?.some(z=>z.rechargeable==='true'),'Deposit')} · ${openText(w?.some(z=>z.withdrawable==='true'),'Withdraw')}</small></div></li>`;
   }).join('');
@@ -306,7 +307,7 @@ function funding(q,ex,amt,f,min,vol,key){
   const money=p=>`<span class="${p<0?'down':'up'}">${p<0?'−':'+'}$${Math.abs(amt*p/100).toFixed(2)}</span>`;
   const leg=(side,p,get,n)=>`<div class="row"><span>${side} on ${p.x}</span><span class="${get<0?'down':'up'}">you ${get<0?'pay':'get'} ${Math.abs(get).toFixed(3)}%</span></div>
     <div class="row"><small>Every ${p.h}h, next in ${dur(left(p))}</small><small>payments: ${n}</small></div>`;
-  return out.map(o=>`<li><div class="row big"><span>${o.c}</span><span class="${o.net<0?'down':'up'}">${o.net.toFixed(2)}%</span></div>
+  return out.map(o=>`<li data-s="4|${o.c}|${o.a.x}|${o.b.x}"><div class="row big"><span>${o.c}</span><span class="${o.net<0?'down':'up'}">${o.net.toFixed(2)}%</span></div>
     ${leg('Long',o.a,-o.a.r,o.na)}${leg('Short',o.b,o.b.r,o.nb)}
     <div class="row"><small>Funding total</small><small>${money(o.fund)}</small></div>
     <div class="row"><small>Trading fees (4 trades)</small><small>${money(-400*f)}</small></div>
@@ -339,7 +340,7 @@ function stats(){
   let vol=0;
   for(const c of C)for(const e of fd[c])vol+=e.sv||0;
   $('stats').innerHTML=[['Opportunities',pos.length],['Best opportunity',o[0]?o[0].net.toFixed(2)+'%':'…'],['24h spot volume','$'+(vol/1000).toFixed(1)+'B'],['Average profit',pos.length?(pos.reduce((t,x)=>t+x.net,0)/pos.length).toFixed(2)+'%':'…']].map(([n,v])=>`<div><small>${n}</small><b>${v}</b></div>`).join('');
-  $('top').innerHTML='<tr><th>Coin</th><th>%</th><th>Buy on</th><th>Sell on</th><th>Buy</th><th>Sell</th><th>Profit</th><th></th></tr>'+o.slice(0,8).map(r=>`<tr><td data-coin="${r.c}"><b>${r.c}</b>${r.warn?' ⚠':''}</td><td class="${r.net<0?'down':'up'}">${r.net.toFixed(2)}%</td><td>${r.a}</td><td>${r.b}</td><td>${price(r.p)}</td><td>${price(r.s)}</td><td>$${(amt*r.net/100).toFixed(2)}</td><td><a class="trade" target="_blank" rel="noopener" href="https://${TRADE[r.a].replace('#',r.c)}">Trade</a></td></tr>`).join('');
+  $('top').innerHTML='<tr><th>Coin</th><th>%</th><th>Buy on</th><th>Sell on</th><th>Buy</th><th>Sell</th><th>Profit</th><th></th></tr>'+o.slice(0,8).map(r=>`<tr><td data-coin="${r.c}"><b>${r.c}</b>${r.warn?' ⚠':''}<br><small data-since="${mark('0|'+r.c+'|'+r.a+'|'+r.b)}">0s</small></td><td class="${r.net<0?'down':'up'}">${r.net.toFixed(2)}%</td><td>${r.a}</td><td>${r.b}</td><td>${price(r.p)}</td><td>${price(r.s)}</td><td>$${(amt*r.net/100).toFixed(2)}</td><td><a class="trade" target="_blank" rel="noopener" href="https://${TRADE[r.a].replace('#',r.c)}">Trade</a></td></tr>`).join('');
   $('watch').innerHTML=(fav.size?[...fav]:['BTC','ETH','SOL','XRP']).filter(c=>!banned.has(c)).map(c=>{
     const m=fd[c]?.[0], p=m&&((m.sa+m.sb)/2||(m.fa+m.fb)/2), o=bVol?.[c+'USDT']?.openPrice, ch=p&&o?(p/o-1)*100:null;
     return `<button data-coin="${c}"><b>${c}</b><span>${p?price(p):'…'}</span><span class="${ch<0?'down':'up'}">${ch==null?'':ch.toFixed(2)+'%'}</span></button>`;
@@ -348,6 +349,7 @@ function stats(){
 function deco(){
   $('list').dataset.tab=tab;
   for(const li of $('list').children){
+    if(li.dataset.s){const t=mark(li.dataset.s);li.insertAdjacentHTML('beforeend',`<div class="age">⏱ Appeared ${when(t)} · <span data-since="${t}">${age(t)}</span> ago</div>`)}
     if(!li.firstElementChild||tab===3)continue;
     const t=i=>li.children[i]?.firstElementChild?.textContent||'';
     const c=tab===6?li.children[0].lastElementChild.textContent:t(0);
@@ -433,7 +435,7 @@ function dexTab(q){
       const ok=e.x==='Bitget'&&gCoins?.[t.s]?.chains.some(n=>n.contractAddress&&same(t.a,n.contractAddress));
       return `<div class="row"><span>${e.x}${ok?' ✓':''}</span><span class="${v<0?'down':'up'}">${side} ${v.toFixed(2)}%</span></div>`;
     }).join('');
-    cards.push([g[0]?.v??-999,`<li class="open"><div class="row big"><span>${esc(t.s)}</span><span>${price(d)}</span></div>
+    cards.push([g[0]?.v??-999,`<li class="open" data-s="3|${esc(t.s)}"><div class="row big"><span>${esc(t.s)}</span><span>${price(d)}</span></div>
     <div><small>${esc(p.baseToken.name)} · ${esc(p.chainId)} · ${esc(p.dexId)} · liquidity $${Math.round(p.liquidity?.usd||0).toLocaleString('en-US')}</small></div>
     ${rowsHtml||'<div><small>No connected exchange lists this symbol.</small></div>'}${del}</li>`]);
   }
@@ -462,7 +464,7 @@ function draw(){
     .sort((x,y)=>(key==='left'?(fut?x.left-y.left:0):y[key]-x[key])||y.net-x.net);
   $('list').innerHTML=list.map(r=>{
     const cls=r.net<0?'down':'up';
-    return `<li><div class="row big"><span>${r.c}</span><span class="${cls}">${(r.net*100).toFixed(2)}%</span></div>
+    return `<li data-s="${r.t}|${r.c}|${r.a}|${r.b}"><div class="row big"><span>${r.c}</span><span class="${cls}">${(r.net*100).toFixed(2)}%</span></div>
     <div class="row"><span>Buy on ${r.a}</span><span>${price(r.p)}</span></div>
     <div class="row"><span>Sell on ${r.b}</span><span>${price(r.sell)}</span></div>
     <div class="row"><small>Estimated result</small><small class="${cls}">$${(amt*r.net).toFixed(2)}</small></div>
@@ -563,6 +565,26 @@ $('badd').onclick=()=>{
 };
 $('more').onclick=()=>{$('more').textContent=$('list').classList.toggle('all')?'Show fewer':'Show more results'};
 showBanned();
+const born=load('born',{}), GAP=180000;
+function mark(k){
+  const n=Date.now(), v=born[k];
+  if(!v||n-v[1]>GAP)born[k]=[n,n];else v[1]=n;
+  return born[k][0];
+}
+function age(t){const s=Math.max(0,Math.floor((Date.now()-t)/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60);return (h?h+'h ':'')+(h||m?m+'m ':'')+s%60+'s'}
+const when=t=>new Date(t).toLocaleTimeString('en-GB',tz?{timeZone:tz}:{});
+function stamp(){
+  const f=(+$('fee').value||0)/100, min=Math.max(0,+$('min').value||0);
+  for(const r of rows)if(((1+r.g/100)*(1-f)/(1+f)-1)*100>min)mark(r.t+'|'+r.c+'|'+r.a+'|'+r.b);
+  const need=Math.max(.5,+$('move').value||0), n=+$('win').value||20;
+  for(const k in hist){
+    const a=hist[k].slice(-n-1), ch=(a[a.length-1]/a[0]-1)*100, [x,c]=k.split(' ');
+    if(Math.abs(ch)>=need)mark('5|'+x+'|'+c+'|'+(ch<0?'d':'p'));
+  }
+  for(const k in born)if(Date.now()-born[k][1]>GAP)delete born[k];
+  keep('born',born);
+}
+setInterval(()=>document.querySelectorAll('[data-since]').forEach(e=>e.textContent=age(+e.dataset.since)),1000);
 function setMode(m){
   mode=TABS[m]?m:'cex';
   document.body.dataset.mode=mode;
