@@ -1,0 +1,131 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>SpreadScout — Pump and Dump History</title>
+<style>
+:root{--bg:#07111f;--card:#0d1b2e;--text:#eef5ff;--dim:#8ea3bf;--line:#1d3452;--acc:#22e27a;--down:#ff5d6c;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,sans-serif;padding:env(safe-area-inset-top,0) 12px env(safe-area-inset-bottom,0)}
+main{max-width:800px;margin:auto;padding:12px 0}a{color:var(--acc)}h1{font-size:1.25rem;margin:8px 0}small,label{color:var(--dim)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+input,select,button{width:100%;font:inherit;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin:8px 0}
+.row{display:flex;justify-content:space-between;gap:8px}.up{color:var(--acc)}.down{color:var(--down)}svg{width:100%}
+dialog{width:94vw;max-width:700px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:14px}
+</style></head><body><main>
+<a href="./">← Back to scanner</a><h1>🚨 Pump and Dump History</h1>
+<small>Binance spot candles. Times in Pakistan time.</small>
+<div class="grid">
+<label>Window<select id="win"><option value="1m,1">1 minute</option><option value="5m,1">5 minutes</option><option value="5m,3">15 minutes</option><option value="5m,6">30 minutes</option><option value="5m,12" selected>1 hour</option><option value="15m,16">4 hours</option><option value="15m,96">24 hours</option></select></label>
+<label>Move at least (%)<input id="th" type="number" value="5" min="0.5" step="0.5"></label>
+<label>Coin<input id="q" placeholder="All coins"></label>
+<label>Type<select id="type"><option value="0">Both</option><option value="1">Pumps</option><option value="-1">Dumps</option></select></label>
+<label>From date<input id="from" type="date"></label>
+<label>Update<button id="scan">Scan now</button></label>
+</div>
+<p id="status"></p><div class="grid" id="last"></div><div id="list"></div><dialog id="dlg"></dialog>
+</main><script>
+//logic
+function detect(k,n,th){
+  const c=i=>+k[i][4], out=[];
+  let e=null, floor=0;
+  for(let i=n;i<k.length;i++){
+    if(!e){
+      const b=Math.max(i-n,floor), ch=(c(i)/c(b)-1)*100;
+      if(Math.abs(ch)<th)continue;
+      const dir=Math.sign(ch);
+      let s=b;
+      for(let j=b+1;j<i;j++)if(dir*(c(j)-c(s))<=0)s=j;
+      e={dir,s,det:i,peak:i};
+    }else{
+      if(e.dir*(c(i)-c(e.peak))>0)e.peak=i;
+      if((c(e.peak)-c(i))/(c(e.peak)-c(e.s))>=.5||i-e.peak>=Math.max(n,3)){out.push({...e,end:i});floor=i;e=null}
+    }
+  }
+  if(e)out.push({...e,end:null});
+  return out;
+}
+function ago(ms){const s=Math.max(0,Math.floor(ms/1000)),d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return (d?d+'d ':'')+(d||h?h+'h ':'')+m+'m '+s%60+'s'}
+const pkt=t=>new Date(t).toLocaleString('en-GB',{timeZone:'Asia/Karachi',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})+' PKT';
+//end
+const $=id=>document.getElementById(id), API='https://api.binance.com/api/v3/', MS={'1m':6e4,'5m':3e5,'15m':9e5,'1h':36e5,'4h':144e5};
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+let store=load('pumpEvents',[]), now={}, busy=false;
+const get=async u=>{const r=await fetch(u,{signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error(r.status);return r.json()};
+const money=v=>'$'+Math.round(v).toLocaleString('en-US'), px=v=>'$'+(+v).toLocaleString('en-US',{maximumSignificantDigits:6});
+const sum=(a,i)=>a.reduce((t,x)=>t+ +x[i],0);
+function describe(sym,k,e,iv,win){
+  const end=e.end??k.length-1, seg=k.slice(e.s+1,end+1), t=i=>Math.min(+k[i][6],Date.now());
+  const p0=+k[e.s][4], ext=seg.reduce((a,x)=>e.dir>0?Math.max(a,+x[2]):Math.min(a,+x[3]),p0);
+  const pre=k.slice(Math.max(0,e.s-864e5/MS[iv]),e.s), vol=sum(seg,7);
+  return {id:sym+'|'+win+'|'+e.dir+'|'+k[e.s][6],sym,win,dir:e.dir,start:t(e.s),det:t(e.det),end:e.end==null?null:t(e.end),p0,ext,pct:(ext/p0-1)*100,vol,
+    ratio:pre.length&&sum(pre,7)?(vol/seg.length)/(sum(pre,7)/pre.length):null,preH:pre.length*MS[iv]/36e5,buy:vol?sum(seg,10)/vol*100:null,seen:Date.now()};
+}
+async function scan(){
+  if(busy)return;
+  busy=true;
+  const win=$('win').value, [iv,n]=win.split(','), th=Math.max(.5,+$('th').value||5);
+  try{
+    $('status').textContent='Finding coins…';
+    const t=await get(API+'ticker/24hr?type=MINI');
+    t.forEach(x=>now[x.symbol]=+x.lastPrice);
+    const movers=t.filter(x=>/^[A-Z0-9]+USDT$/.test(x.symbol)&&+x.quoteVolume>1e6&&+x.lowPrice>0).sort((a,b)=>b.highPrice/b.lowPrice-a.highPrice/a.lowPrice).slice(0,40).map(x=>x.symbol.slice(0,-4));
+    const q=$('q').value.trim().toUpperCase();
+    const list=[...new Set(['BTC','ETH','SOL','BNB','XRP','DOGE',...load('favs',[]),...movers,q])].filter(c=>now[c+'USDT']);
+    let failed=0;
+    for(let i=0;i<list.length;i+=8){
+      $('status').textContent=`Scanning ${i}/${list.length} coins…`;
+      await Promise.all(list.slice(i,i+8).map(async sym=>{try{
+        const k=await get(`${API}klines?symbol=${sym}USDT&interval=${iv}&limit=600`);
+        if(k.length<=+n*2)return;
+        const from=+k[+n*2][6];
+        store=store.filter(e=>!(e.sym===sym&&e.win===win&&e.start>=from));
+        const have=new Set(store.map(e=>e.id));
+        detect(k,+n,th).map(e=>describe(sym,k,e,iv,win)).forEach(e=>{if(e.start>=from&&!have.has(e.id))store.push(e)});
+      }catch{failed++}}));
+    }
+    store=store.sort((a,b)=>b.start-a.start).slice(0,600);
+    try{localStorage.setItem('pumpEvents',JSON.stringify(store))}catch{}
+    $('status').textContent=`Checked ${list.length-failed} coins at ${pkt(Date.now())}.`+(failed?` ${failed} failed.`:'');
+  }catch{$('status').textContent='Binance is unavailable. Showing saved history only.'}
+  busy=false;render();
+}
+const state=e=>e.end?'Ended':Date.now()-e.seen>6e5?'Not re-checked':'ACTIVE';
+const label=e=>`<span class="${e.dir>0?'up':'down'}">${e.dir>0?'▲ PUMP':'▼ DUMP'} ${e.pct.toFixed(2)}%</span>`;
+function render(){
+  const th=+$('th').value||5, q=$('q').value.trim().toUpperCase(), type=+$('type').value, from=$('from').value?Date.parse($('from').value+'T00:00+05:00'):0;
+  const all=store.filter(e=>e.win===$('win').value&&Math.abs(e.pct)>=th&&e.sym.includes(q)).sort((a,b)=>b.start-a.start);
+  $('last').innerHTML=[1,-1].map(d=>{const e=all.find(x=>x.dir===d);return `<div class="card"><small>Last ${d>0?'pump':'dump'} started</small><br><b>${e?e.sym:'None found'}</b><br>${e?`<span data-t="${e.start}"></span>`:''}</div>`}).join('');
+  $('list').innerHTML=all.filter(e=>(!type||e.dir===type)&&e.start>=from).slice(0,80).map(e=>`<div class="card" data-id="${e.id}"><div class="row"><b>${e.sym} ${label(e)}</b><small>${state(e)}</small></div>
+  <div>Started <span data-t="${e.start}"></span></div>${e.end?`<div>Ended <span data-t="${e.end}"></span></div>`:''}<small>${pkt(e.start)} · tap for details</small></div>`).join('')||'<p>No events match. Try a lower %.</p>';
+  tick();
+}
+const tick=()=>document.querySelectorAll('[data-t]').forEach(x=>x.textContent=ago(Date.now()-x.dataset.t)+' ago');
+async function detail(e){
+  const cur=now[e.sym+'USDT'], back=cur?(e.ext-cur)/(e.ext-e.p0)*100:null;
+  $('dlg').innerHTML=`<button id="close">Close</button><h1>${e.sym}/USDT ${label(e)}</h1>
+  <div>${state(e)} · started <span data-t="${e.start}"></span></div>
+  <div>Start: ${pkt(e.start)} at ${px(e.p0)}</div><div>Crossed your %: ${pkt(e.det)}</div>
+  <div>End: ${e.end?pkt(e.end):'not ended'} · lasted ${ago((e.end??e.seen)-e.start)}</div>
+  <div>${e.dir>0?'Highest':'Lowest'}: ${px(e.ext)} · now: ${cur?px(cur):'unavailable'}</div>
+  <div>${back==null?'':back>=0?`Reversed ${back.toFixed(0)}% of the move`:`Continued ${(-back).toFixed(0)}% further`}</div>
+  <div>Volume ${money(e.vol)}${e.ratio?` · ${e.ratio.toFixed(1)}× the average of the ${e.preH.toFixed(0)}h before`:''}</div>
+  <div>${e.buy==null?'':`Buy pressure ${e.buy.toFixed(0)}% · sell ${(100-e.buy).toFixed(0)}%`}</div><div id="chart">Loading chart…</div>`;
+  $('close').onclick=()=>$('dlg').close();
+  $('dlg').showModal();tick();
+  const end=e.end??Date.now(), pad=Math.max(end-e.start,18e5)*2, a=e.start-pad, b=Math.min(end+pad,Date.now());
+  const iv=Object.keys(MS).find(i=>(b-a)/MS[i]<=400)||'4h';
+  try{
+    const k=await get(`${API}klines?symbol=${e.sym}USDT&interval=${iv}&startTime=${Math.floor(a)}&endTime=${Math.floor(b)}&limit=500`);
+    const t0=+k[0][6], t1=+k[k.length-1][6], x=t=>(t-t0)/(t1-t0||1)*600;
+    const hi=Math.max(...k.map(c=>+c[4]),e.ext), lo=Math.min(...k.map(c=>+c[4]),e.ext), y=v=>10+(hi-v)/(hi-lo||1)*170, mv=Math.max(...k.map(c=>+c[7]))||1;
+    const ex=k.filter(c=>+c[6]>e.start&&+c[6]<=end+MS[iv]).sort((m,n)=>e.dir>0?n[2]-m[2]:m[3]-n[3])[0];
+    $('chart').innerHTML=`<svg viewBox="0 0 600 250"><polyline fill="none" stroke="#eef5ff" stroke-width="2" points="${k.map(c=>x(+c[6])+','+y(c[4])).join(' ')}"/>
+    ${k.map(c=>`<rect x="${x(+c[6])-1}" y="${245-c[7]/mv*55}" width="${Math.max(1,500/k.length)}" height="${c[7]/mv*55}" fill="${+c[4]>=+c[1]?'#22e27a':'#ff5d6c'}"/>`).join('')}
+    <path d="M${x(e.start)} 0V245" stroke="#22e27a" stroke-dasharray="4"/>${e.end?`<path d="M${x(e.end)} 0V245" stroke="#ffb020" stroke-dasharray="4"/>`:''}
+    ${ex?`<circle cx="${x(+ex[6])}" cy="${y(e.ext)}" r="5" fill="#ffb020"/>`:''}</svg><small>Green line: start. Orange line: end. Dot: ${e.dir>0?'high':'low'}.</small>`;
+  }catch{$('chart').textContent='Chart unavailable.'}
+}
+$('list').onclick=v=>{const id=v.target.closest('[data-id]')?.dataset.id;if(id)detail(store.find(e=>e.id===id))};
+['q','type','from'].forEach(i=>$(i).oninput=render);
+['win','th'].forEach(i=>$(i).onchange=()=>{render();scan()});
+$('scan').onclick=scan;
+setInterval(tick,1000);setInterval(()=>document.hidden||scan(),120000);
+render();scan();
+</script></body></html>
