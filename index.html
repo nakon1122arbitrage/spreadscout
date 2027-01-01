@@ -39,6 +39,7 @@ nav{position:fixed;inset:auto 0 0;display:flex;background:var(--card);border-top
 nav button{border:0;background:none;color:var(--dim);font-size:.72rem}nav button.on{color:var(--acc);font-weight:700}
 .view:not(.on){display:none}
 #toast{position:fixed;inset:auto 12px 80px;background:var(--card);border:1px solid var(--acc);border-radius:12px;padding:12px;display:none}#toast.show{display:block}
+.menu{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}.menu a{background:var(--card);border:1px solid var(--acc);border-radius:14px;padding:10px 4px;text-align:center;color:var(--text);text-decoration:none;font-weight:600;font-size:.85rem}
 @media(min-width:900px){body{padding-left:160px}nav{inset:0 auto 0 0;width:160px;flex-direction:column}.stats{grid-template-columns:repeat(4,1fr)}}
 </style>
 </head>
@@ -47,6 +48,7 @@ nav button{border:0;background:none;color:var(--dim);font-size:.72rem}nav button
 <header><h1>📈 Spread<span>Scout</span></h1><div class="live"><b class="up">●</b> Live · every 15s<br><span id="clock"></span></div><button id="theme" style="width:auto" aria-label="Change theme">🌙</button></header>
 <p class="note" id="status">Connecting to exchanges…</p>
 <section class="view on" id="v-dash">
+<div class="menu"><a href="pumps.html">🚨<br>Pump history</a><a href="orderbook.html">📚<br>Order books</a><a href="dex.html">🦄<br>DEX pools</a></div>
 <div class="stats" id="stats"></div>
 <div class="card"><h2>🔍 Search and scan</h2><div class="checks" id="checks"></div><div class="bar"><input id="q" placeholder="Search coin, e.g. BTC" aria-label="Coin"><button id="fav" aria-pressed="false">★ Saved</button></div>
 <div class="bar" style="margin-top:8px"><input id="addr" placeholder="Paste token contract address" aria-label="Token contract address" autocomplete="off"><button id="add">Add</button></div>
