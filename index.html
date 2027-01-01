@@ -2,620 +2,157 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>SpreadScout — live</title>
-<meta name="claude:search" content="A crypto arbitrage scanner using public exchange prices. Filter price gaps between exchanges, compare funding fees and payment times, compare spot and futures on each exchange, check whether deposits and withdrawals are open, and watch for sudden pumps and dumps. A phone-friendly list layout.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#080d18">
+<title>SpreadScout — Arbitrage Intelligence</title>
 <style>
-:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);--bg:#07111f;--card:#0d1b2e;--text:#eef5ff;--dim:#8ea3bf;--line:#1d3452;--acc:#22e27a;--on:#04200f;--up:#2ee98a;--down:#ff5d6c;color-scheme:dark}
-:root[data-theme="light"]{--bg:#eef3f9;--card:#fff;--text:#0d1b2e;--dim:#52657f;--line:#d5e0ee;--acc:#08834a;--on:#fff;--up:#08834a;--down:#c42b3b;color-scheme:light}
-*{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;background:radial-gradient(700px 400px at 90% 0,rgba(34,226,122,.14),transparent),var(--bg);color:var(--text);font:14px/1.45 system-ui,sans-serif}
-main{max-width:1000px;margin:auto;padding:12px 12px 90px}
-header{display:flex;align-items:center;gap:8px}
-h1{margin:0;font-size:1.35rem}h1 span{color:var(--acc)}h2{font-size:1rem;margin:4px 0 10px}
-.live{margin-left:auto;text-align:right;font-size:.75rem;color:var(--dim)}
-.note,label,small{font-size:.8rem;color:var(--dim)}
-.card,li,.stats div{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px}
-.card{margin:10px 0}
-.stats,.two,.filters{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
-.stats div{display:flex;flex-direction:column}.stats b{font-size:1.4rem;color:var(--acc)}
-button,input,select{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px;width:100%;min-width:0}
-.go,button[aria-pressed="true"]{background:var(--acc);color:var(--on);border-color:var(--acc);font-weight:700}
-.bar{display:grid;grid-template-columns:1fr auto;gap:8px}
-summary{color:var(--acc);font-weight:600}
-.checks{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}.checks input{width:auto;accent-color:var(--acc)}
-.tabs{display:flex;gap:6px;overflow-x:auto;padding:4px 0}.tabs button{flex:none;width:auto;border-radius:20px}
-.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;white-space:nowrap;font-size:.8rem}
-td,th{padding:9px 6px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--dim)}
-.trade{background:var(--acc);color:var(--on);padding:4px 10px;border-radius:8px;text-decoration:none;font-weight:700}
-ul{list-style:none;margin:0;padding:0}li{margin-bottom:8px}li.open{border-color:var(--acc)}
-.row{display:flex;justify-content:space-between;gap:12px}.big{font-size:1.2rem;font-weight:700}
-.up{color:var(--up)}.down{color:var(--down)}.star{margin-top:8px}
-#list li:not(.open)>:nth-child(n+4){display:none}
-#list[data-tab="4"] li:not(.open)>:nth-child(4){display:flex}
-svg{width:100%;height:220px}
-#watch button{display:grid;grid-template-columns:1fr 1fr 70px;text-align:left;margin-bottom:6px}
-nav{position:fixed;inset:auto 0 0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:4px 4px calc(4px + env(safe-area-inset-bottom,0px))}
-nav button{border:0;background:none;color:var(--dim);font-size:.72rem}nav button.on{color:var(--acc);font-weight:700}
-.view:not(.on){display:none}
-#toast{position:fixed;inset:auto 12px 80px;background:var(--card);border:1px solid var(--acc);border-radius:12px;padding:12px;display:none}#toast.show{display:block}
-.menu{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}.menu a{background:var(--card);border:1px solid var(--acc);border-radius:14px;padding:10px 4px;text-align:center;color:var(--text);text-decoration:none;font-weight:600;font-size:.85rem}
-#tabs{display:grid;grid-template-columns:1fr 1fr}#tabs button{width:100%;border-radius:12px}
-#list:not(.all)>li:nth-child(n+11){display:none}.ban{margin-top:8px}
-#modes{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:8px 0}
-body[data-mode="dex"] :is(.stats,#chartcard,#topcard,.menu a:not([href="dex.html"])),body[data-mode="cex"] .menu a[href="dex.html"],body:not([data-mode="mix"]) :is(.bar:has(#addr),.bar:has(#addr)+p,#msg){display:none}
-#list li>.age{display:block!important;font-size:.72rem;color:var(--dim);margin-top:4px;text-align:right}
-@media(min-width:900px){body{padding-left:160px}nav{inset:0 auto 0 0;width:160px;flex-direction:column}.stats{grid-template-columns:repeat(4,1fr)}}
+:root{color-scheme:dark;--bg:#080d18;--panel:#101827;--panel2:#131f31;--line:#223149;--text:#e8eef8;--muted:#8292aa;--green:#27d99a;--red:#ff657a;--blue:#6aa8ff;--amber:#f4bd62}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(900px 500px at 80% -10%,#16304b 0,transparent 65%),var(--bg);color:var(--text);font:14px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif}
+button,input,select{font:inherit}button{cursor:pointer}.app{display:flex;min-height:100vh}.side{width:238px;flex-shrink:0;background:#0b1220;border-right:1px solid var(--line);padding:24px 15px;position:sticky;top:0;height:100vh}.brand{display:flex;align-items:center;gap:11px;padding:0 9px 27px;font-size:19px;font-weight:800;letter-spacing:-.5px}.logo{width:34px;height:34px;border-radius:11px;background:linear-gradient(135deg,#1bd99a,#1b8cbd);display:grid;place-items:center;color:#04120f;font-weight:900}.brand span{color:var(--green)}.navlabel{font-size:10px;letter-spacing:1.5px;color:#61728a;padding:13px 10px 7px}.nav a{display:flex;gap:12px;align-items:center;text-decoration:none;color:#91a0b6;padding:11px 12px;border-radius:10px;margin:3px 0;font-weight:600}.nav a:hover,.nav a.active{background:#17263a;color:#f3f7ff}.nav a.active{box-shadow:inset 3px 0 var(--green)}.ico{width:18px;text-align:center}.sidefoot{position:absolute;bottom:22px;left:24px;right:24px;color:#65758c;font-size:11px}.main{min-width:0;flex:1;padding:25px clamp(16px,3vw,42px) 60px;max-width:1600px;margin:auto}.top{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:25px}.eyebrow{font-size:11px;letter-spacing:1.6px;color:var(--green);font-weight:800}.top h1{font-size:25px;margin:3px 0 0;letter-spacing:-.8px}.topright{display:flex;align-items:center;gap:12px}.live{color:var(--green);font-size:12px;background:#102a26;border:1px solid #1b5848;padding:7px 11px;border-radius:20px}.live:before{content:"";display:inline-block;width:7px;height:7px;background:var(--green);border-radius:50%;margin-right:7px;box-shadow:0 0 9px var(--green)}.clock{color:var(--muted);font-size:12px}.grid{display:grid;gap:15px}.stats{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:16px}.panel,.stat{background:linear-gradient(145deg,#121d2e,#0e1726);border:1px solid var(--line);border-radius:15px}.stat{padding:17px}.stat .k{color:var(--muted);font-size:12px}.stat strong{display:block;font-size:23px;margin:7px 0 2px;letter-spacing:-.5px}.stat small{color:var(--muted)}.green{color:var(--green)!important}.red{color:var(--red)!important}.amber{color:var(--amber)!important}.layout{grid-template-columns:minmax(0,1.65fr) minmax(300px,1fr);align-items:start}.panel{padding:18px;margin-bottom:15px;min-width:0}.panelhead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}.panel h2{font-size:15px;margin:0;letter-spacing:-.2px}.sub{font-size:11px;color:var(--muted)}.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.field{background:#0b1422;border:1px solid #293a53;color:var(--text);border-radius:9px;padding:9px 11px;outline:none;min-width:0}.field:focus{border-color:#398b78}.search{width:160px}.btn{border:1px solid #2b3d56;background:#162338;color:#dce7f7;padding:9px 12px;border-radius:9px;font-weight:650}.btn:hover{border-color:#4b6a8e}.btn.primary{background:var(--green);color:#061710;border-color:var(--green)}.btn.small{padding:6px 9px;font-size:11px}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}th{text-align:left;color:#71839d;font-size:10px;letter-spacing:.8px;font-weight:700;padding:10px 9px;border-bottom:1px solid var(--line)}td{padding:12px 9px;border-bottom:1px solid #1b293c;font-size:12px}tbody tr:hover{background:#142237}.coin{font-weight:800;font-size:13px}.exchange{color:#aab9cc}.rate{font-weight:800}.tag{font-size:10px;border:1px solid #29445a;background:#102438;color:#9fc6e9;border-radius:5px;padding:3px 6px}.empty{text-align:center;color:var(--muted);padding:25px}.calculator{display:grid;gap:12px}.calcgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.calcfield label{display:block;color:var(--muted);font-size:11px;margin-bottom:5px}.calcfield input,.calcfield select{width:100%}.result{background:#0a211e;border:1px solid #1c5747;border-radius:12px;padding:14px}.result strong{font-size:25px;color:var(--green);display:block}.result small{color:#90b5a9}.formula{color:var(--muted);font-size:11px;margin-top:7px}.direction{display:grid;grid-template-columns:1fr 1fr;gap:9px}.leg{background:#0c1625;border:1px solid var(--line);border-radius:10px;padding:11px}.leg b{display:block;margin-bottom:3px}.leg small{color:var(--muted)}.alertbox{padding:10px 12px;border:1px solid #35445a;background:#111d2e;border-radius:10px;color:#9caec4;font-size:12px}.footnote{font-size:11px;color:#74849a;margin-top:10px}.status{font-size:11px;color:var(--muted)}.pill{border-radius:20px;padding:4px 8px;background:#17283a;color:#a9bfd5;font-size:10px}.mobilehead{display:none}
+@media(max-width:1050px){.stats{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:1fr}.side{width:205px}}
+@media(max-width:700px){.app{display:block}.side{display:none}.main{padding:17px 12px 90px}.top{align-items:flex-start}.top h1{font-size:21px}.clock{display:none}.stats{gap:8px}.stat{padding:12px}.stat strong{font-size:19px}.panel{padding:13px}.calcgrid{grid-template-columns:1fr 1fr}.mobilehead{display:flex;gap:7px;overflow:auto;margin:0 0 14px}.mobilehead a{white-space:nowrap;text-decoration:none;color:#a8b8cc;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:11px}.search{width:130px}.topright{gap:6px}.live{font-size:10px;padding:6px 8px}}
 </style>
 </head>
 <body>
-<main>
-<header><h1>📈 Spread<span>Scout</span></h1><div class="live"><b class="up">●</b> Live · every 15s<br><span id="clock"></span></div><button id="theme" style="width:auto" aria-label="Change theme">🌙</button></header>
-<p class="note" id="status">Connecting to exchanges…</p>
-<section class="view on" id="v-dash">
-<div class="menu"><a href="pumps.html">🚨<br>Pump history</a><a href="orderbook.html">📚<br>Order books</a><a href="dex.html">🦄<br>DEX pools</a></div>
-<div id="modes"><button data-m="cex">CEX</button><button data-m="dex">DEX</button><button data-m="mix">CEX + DEX</button></div><h2 id="mtitle"></h2><div class="tabs" id="tabs"></div><div class="bar"><input id="q" placeholder="Search coin, e.g. BTC" aria-label="Coin"><button id="fav" aria-pressed="false">★ Saved</button></div><p id="hint"></p><ul id="list"></ul><button id="more">Show more results</button>
-<div class="stats" id="stats"></div>
-<div class="card"><h2>🔍 Search and scan</h2><div class="checks" id="checks"></div>
-<div class="bar" style="margin-top:8px"><input id="addr" placeholder="Paste token contract address" aria-label="Token contract address" autocomplete="off"><button id="add">Add</button></div>
-<p><small>Contract address only. Never paste a private key or seed phrase.</small></p>
-<p id="msg"></p>
-<details><summary>Filters and settings</summary><div class="filters">
-
-<label>Exchange<select id="ex"><option value="">All exchanges</option></select></label>
-<label>Trade amount ($)<input id="amt" type="number" inputmode="decimal" value="1000" min="0"></label>
-<label>Fee per trade (%)<input id="fee" type="number" inputmode="decimal" value="0.1" min="0" step="0.01"></label>
-<label>Minimum net gain (%)<input id="min" type="number" inputmode="decimal" value="-1" step="0.1"></label>
-<label>Min 24h volume ($ million)<input id="vol" type="number" inputmode="decimal" value="0.1" min="0"></label>
-<label>Sort by<select id="sort"><option value="net">Net gain</option><option value="fund">Funding</option><option value="left">Next funding time</option><option value="vol">Volume</option></select></label>
-<label id="holdbox">Holding time<select id="hold"><option value="0">Until first payment</option><option value="8">8 hours</option><option value="24" selected>24 hours</option><option value="72">3 days</option></select></label>
-<label class="pd">Alert at a move of (%)<input id="move" type="number" inputmode="decimal" value="2" min="0.5" step="0.5"></label>
-<label class="pd">Time window<select id="win"><option value="2">30 seconds</option><option value="4">1 minute</option><option value="20" selected>5 minutes</option></select></label>
-<label class="pd">Show<select id="dir"><option value="0">Pumps and dumps</option><option value="1">Pumps only</option><option value="-1">Dumps only</option></select></label>
-<label style="grid-column:1/-1">Proxy address (only if needed)<input id="proxy" placeholder="https://name.workers.dev"></label>
-<label>Price updates<button id="pause">Pause</button></label>
-</div></details>
-<div class="two"><button class="go" id="scan">⚡ Scan now</button><button id="savecfg">💾 Save settings</button></div></div>
-<div class="card" id="chartcard"><h2 id="ctitle"></h2><div class="big" id="cprice"></div><div class="tabs"><button data-r="1h">1h</button><button data-r="24h">24h</button><button data-r="7d">7d</button><button data-r="30d">30d</button></div><svg id="chart" viewBox="0 0 600 220" preserveAspectRatio="none"></svg><small id="crange"></small></div>
-<div class="card" id="topcard"><h2>⚡ Top arbitrage opportunities</h2><div class="scroll"><table id="top"></table></div><small>Swipe sideways for more. After trading fees only. ⚠ = very large gap or transfer closed, so check first.</small></div>
-
-</section>
-<section class="view" id="v-watch"><div class="card"><h2>⭐ Watchlist</h2><div id="watch"></div><small>Save coins with ☆ on a card. Tap a coin for its chart.</small></div></section>
-<section class="view" id="v-alerts"><div class="card"><h2>🔔 Live alerts</h2><div class="two"><button id="sound">🔕 Sound off</button><label>Alert at profit (%)<input id="alertAt" type="number" step="0.1" value="0.5"></label></div><div id="alerts">No alerts yet.</div><small>Alerts work while this page is open.</small></div></section>
-<section class="view" id="v-set"><div class="card"><h2>🚫 Blocked coins</h2><div class="bar"><input id="bname" placeholder="Coin to block, e.g. TAO"><button id="badd">Block</button></div><div class="tabs" id="banlist" style="flex-wrap:wrap"></div><small>Tap a blocked coin to unblock it.</small></div><div class="card"><h2>⚙️ Settings</h2><label>Time zone<select id="tz"><option value="Asia/Karachi">Pakistan (PKT)</option><option value="UTC">UTC</option><option value="">Phone time</option></select></label></div></section>
-<section class="view" id="v-about"><div class="card"><h2>ℹ️ About SpreadScout</h2><div class="two"><div>⚡ Live scanning</div><div>🎛 Filters</div><div>🔔 Sound and popup alerts</div><div>⭐ Saved coins</div><div>🧮 Fees included</div><div>📱 Made for phones</div><div>🔒 No login or API keys</div><div>🚀 Lightweight</div></div></div></section>
+<div class="app">
+<aside class="side">
+ <div class="brand"><div class="logo">S</div>Spread<span>Scout</span></div>
+ <div class="navlabel">WORKSPACE</div>
+ <nav class="nav">
+  <a class="active" href="#dashboard"><span class="ico">▦</span>Dashboard</a>
+  <a href="#funding"><span class="ico">◈</span>Funding arbitrage</a>
+  <a href="orderbook.html"><span class="ico">☷</span>Order books</a>
+  <a href="dex.html"><span class="ico">◇</span>DEX markets</a>
+  <a href="pumps.html"><span class="ico">↗</span>Pump &amp; dump</a>
+ </nav>
+ <div class="navlabel">TOOLS</div>
+ <nav class="nav"><a href="#calculator"><span class="ico">▤</span>Profit calculator</a><a href="#exchanges"><span class="ico">◎</span>Exchanges &amp; status</a></nav>
+ <div class="sidefoot">SPREADSCOUT · MARKET INTELLIGENCE<br><br>Public market data only. No API keys.</div>
+</aside>
+<main class="main" id="dashboard">
+ <header class="top"><div><div class="eyebrow">MARKET INTELLIGENCE</div><h1>Arbitrage Dashboard</h1></div><div class="topright"><span class="live" id="liveState">Connecting</span><span class="clock" id="clock">--:--:-- PKT</span><button class="btn" id="refresh">↻ Refresh</button></div></header>
+ <nav class="mobilehead"><a href="#dashboard">Dashboard</a><a href="#funding">Funding</a><a href="orderbook.html">Order books</a><a href="dex.html">DEX</a><a href="pumps.html">Pump &amp; dump</a></nav>
+ <section class="grid stats">
+  <div class="stat"><div class="k">Best funding spread</div><strong id="bestSpread">—</strong><small id="bestPair">Waiting for market data</small></div>
+  <div class="stat"><div class="k">Positive opportunities</div><strong id="oppCount">—</strong><small>Before trading fees</small></div>
+  <div class="stat"><div class="k">Highest positive rate</div><strong id="highest" class="green">—</strong><small id="highestCoin">Across loaded markets</small></div>
+  <div class="stat"><div class="k">Markets updated</div><strong id="marketCount">0</strong><small id="updated">Not updated yet</small></div>
+ </section>
+ <section class="grid layout">
+  <div>
+   <section class="panel" id="funding">
+    <div class="panelhead"><div><h2>Live funding opportunities</h2><div class="sub">Compare funding rates across supported perpetual markets</div></div><span class="pill" id="dataAge">LIVE DATA</span></div>
+    <div class="controls" style="margin-bottom:12px"><input class="field search" id="search" placeholder="Search coin…"><select class="field" id="exchange"><option value="">All exchanges</option></select><select class="field" id="sort"><option value="spread">Largest spread</option><option value="abs">Highest absolute rate</option><option value="coin">Coin A–Z</option></select><button class="btn small" id="autoRefresh">Auto: ON</button></div>
+    <div class="tablewrap"><table><thead><tr><th>ASSET</th><th>EXCHANGE</th><th>FUNDING RATE</th><th>INTERVAL</th><th>MARK PRICE</th><th>NEXT PAYMENT</th></tr></thead><tbody id="fundRows"><tr><td colspan="6" class="empty">Loading live funding rates…</td></tr></tbody></table></div>
+    <div class="footnote">Rates are displayed as published by each exchange. Positive rates usually mean longs pay shorts; negative rates usually mean shorts pay longs. Confirm contract details before trading.</div>
+   </section>
+   <section class="panel" id="exchanges"><div class="panelhead"><div><h2>Exchange connectivity</h2><div class="sub">Public endpoints queried by this page</div></div><span class="pill">NO API KEY</span></div><div class="tablewrap"><table><thead><tr><th>EXCHANGE</th><th>MARKETS</th><th>STATUS</th><th>LAST CHECK</th></tr></thead><tbody id="exchangeRows"></tbody></table></div></section>
+  </div>
+  <div>
+   <section class="panel" id="calculator">
+    <div class="panelhead"><div><h2>Funding profit calculator</h2><div class="sub">Estimate carry from a delta-neutral long/short position</div></div><span class="tag">ESTIMATE</span></div>
+    <div class="calculator">
+     <div class="calcgrid">
+      <div class="calcfield"><label>Position size per leg (USDT)</label><input class="field" type="number" id="size" value="1000" min="1"></div>
+      <div class="calcfield"><label>Holding period</label><select class="field" id="hours"><option value="8">8 hours</option><option value="24" selected>24 hours</option><option value="48">48 hours</option><option value="72">72 hours</option><option value="168">7 days</option></select></div>
+      <div class="calcfield"><label>Long exchange rate (%)</label><input class="field" type="number" step="0.001" id="longRate" value="-0.01"></div>
+      <div class="calcfield"><label>Short exchange rate (%)</label><input class="field" type="number" step="0.001" id="shortRate" value="0.03"></div>
+      <div class="calcfield"><label>Long funding interval (hours)</label><input class="field" type="number" id="longInterval" value="8" min="1"></div>
+      <div class="calcfield"><label>Short funding interval (hours)</label><input class="field" type="number" id="shortInterval" value="8" min="1"></div>
+      <div class="calcfield"><label>Total trading fees (%)</label><input class="field" type="number" step="0.01" id="fees" value="0.10"></div>
+      <div class="calcfield"><label>Slippage + other costs (USDT)</label><input class="field" type="number" step="0.1" id="costs" value="1"></div>
+     </div>
+     <div class="direction"><div class="leg"><b class="green">LONG</b><small>Negative funding: typically receive</small></div><div class="leg"><b class="green">SHORT</b><small>Positive funding: typically receive</small></div></div>
+     <div class="result"><small>Estimated net funding result</small><strong id="net">$0.00</strong><small id="gross">Gross funding: $0.00</small><div class="formula" id="calcNote">Illustrative estimate; actual payment count depends on exchange funding timestamps.</div></div>
+     <div class="alertbox">This calculator assumes equal notional on both legs and rates remain unchanged. It does not guarantee profit or include basis movement, liquidation risk, borrow costs, or all exchange fees.</div>
+    </div>
+   </section>
+   <section class="panel"><div class="panelhead"><div><h2>How to read funding</h2><div class="sub">Quick direction guide</div></div></div><div class="leg" style="margin-bottom:9px"><b>Positive funding</b><small>Long positions generally pay short positions.</small></div><div class="leg" style="margin-bottom:9px"><b>Negative funding</b><small>Short positions generally pay long positions.</small></div><div class="leg"><b>Funding arbitrage</b><small>Compare the same asset and contract across venues. A larger rate difference is not automatically a safe trade.</small></div></section>
+  </div>
+ </section>
+ <div class="footnote">SpreadScout is an informational market-data tool, not an execution platform or financial advice. Always verify liquidity, contract type, funding schedule, fees, and withdrawal/network conditions on the exchange.</div>
 </main>
-<div id="toast" role="status"></div>
-<nav><button class="on" data-view="dash">🏠<br>Home</button><button data-view="watch">⭐<br>Watchlist</button><button data-view="alerts">🔔<b id="badge" class="down"></b><br>Alerts</button><button data-view="set">⚙️<br>Settings</button><button data-view="about">ℹ️<br>About</button></nav>
+</div>
 <script>
 const $=id=>document.getElementById(id);
-const C='BTC ETH SOL XRP DOGE AVAX LINK ADA BNB TRX DOT LTC BCH UNI AAVE NEAR APT ARB OP SUI ATOM FIL ETC INJ TIA SEI WLD HBAR ICP XLM ALGO RENDER FET LDO CRV ENA ONDO JUP TAO TON'.split(' ');
-const cex=['Binance','Bybit','OKX','Bitget','MEXC','Gate','KuCoin','BingX','WhiteBIT','Hyperliquid','Aster'];
-const types=['Spot to spot','Spot to futures','Futures to futures','CEX to DEX','Funding fee arbitrage','Pump and dump alerts','Spot and futures prices'];
-const rows=[], fd={}, src={};
-C.forEach(c=>fd[c]=[]);
-let proxy='';
-try{proxy=localStorage.getItem('proxy')||''}catch{}
-const get=async u=>{
-  const f=x=>fetch(x,{signal:AbortSignal.timeout(15000)}).then(r=>{if(!r.ok)throw Error(r.status);return r.json()});
-  try{return await f(u)}catch(e){if(!proxy)throw e;return f(proxy+'?url='+encodeURIComponent(u))}
-};
-const by=(l,k)=>Object.fromEntries(l.map(o=>[o[k],o]));
-const one=(x,c,sa,sb,fa,fb,r,h,v,sv)=>({x,c,sa:+sa,sb:+sb,fa:+fa,fb:+fb,r:r*100,h:+h||8,v:v/1e6,sv:sv/1e6});
-const each=fn=>C.flatMap(c=>{try{return[fn(c,c+'USDT')]}catch{return[]}});
-let aInfo, mxH, gtC, kuC, wbC, bVol, oFund, bInfo, gInfo, gCoins, tab=0, paused=false, tick=0, busy=false;
-const hist={};
-function watch(x,l){
-  for(const [s,p] of l){
-    if(!/^[A-Z0-9]{1,15}USDT$/.test(s)||!(p>0))continue;
-    const h=hist[x+' '+s.slice(0,-4)]||=[];
-    h.push(p);
-    if(h.length>21)h.shift();
-  }
+const venues=['Binance','Bybit','OKX','Bitget','Gate'];
+let markets=[],states={},lastUpdate=0,auto=true,busy=false;
+const fmt=(n,d=4)=>Number.isFinite(n)?n.toLocaleString('en-US',{maximumFractionDigits:d}):'—';
+const pct=n=>(n>0?'+':'')+fmt(n,5)+'%';
+const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const now=()=>new Date().toLocaleTimeString('en-GB',{timeZone:'Asia/Karachi',hour12:false})+' PKT';
+function clock(){ $('clock').textContent=now() }
+async function json(url,opts={}){const r=await fetch(url,{...opts,signal:AbortSignal.timeout(12000)});if(!r.ok)throw Error('HTTP '+r.status);return r.json()}
+function add(exchange,symbol,rate,interval,price,next){if(!symbol||!Number.isFinite(+rate))return;const coin=symbol.replace(/[-_]?USDT(-SWAP|M)?$/,'').replace(/[-_]/g,'');if(!coin||coin.length>18)return;markets.push({exchange,coin,rate:+rate*100,interval:+interval||8,price:+price||0,next:+next||0})}
+async function loadBinance(){
+ const [p,info]=await Promise.all([json('https://fapi.binance.com/fapi/v1/premiumIndex'),json('https://fapi.binance.com/fapi/v1/fundingInfo').catch(()=>[])]);
+ const m=new Map(info.map(x=>[x.symbol,x]));
+ p.filter(x=>x.symbol.endsWith('USDT')).forEach(x=>add('Binance',x.symbol,x.lastFundingRate,m.get(x.symbol)?.fundingIntervalHours||8,x.markPrice,x.nextFundingTime));
 }
-const sources={
-  async Hyperliquid(){
-    const r=await fetch('https://api.hyperliquid.xyz/info',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"type":"metaAndAssetCtxs"}',signal:AbortSignal.timeout(15000)});
-    if(!r.ok)throw Error(r.status);
-    const [meta,ctx]=await r.json();
-    const M=Object.fromEntries(meta.universe.map((u,i)=>[u.name,ctx[i]]));
-    watch('Hyperliquid',meta.universe.map((u,i)=>[u.name+'USDT',+ctx[i].markPx]));
-    return each(c=>{const p=M[c];return one('Hyperliquid',c,NaN,NaN,p.impactPxs[1],p.impactPxs[0],p.funding,1,p.dayNtlVlm,NaN)});
-  },
-  async Aster(){
-    const f='https://fapi.asterdex.com/fapi/v1/';
-    if(!aInfo)aInfo=await get(f+'fundingInfo').then(l=>by(l,'symbol')).catch(()=>null);
-    const spot=await get('https://sapi.asterdex.com/api/v1/ticker/bookTicker').then(l=>by(l,'symbol')).catch(()=>({}));
-    const [b,p,t]=(await Promise.all([get(f+'ticker/bookTicker'),get(f+'premiumIndex'),get(f+'ticker/24hr')])).map(l=>by(l,'symbol'));
-    watch('Aster',Object.values(p).map(o=>[o.symbol,+o.markPrice]));
-    return each((c,k)=>one('Aster',c,spot[k]?.askPrice,spot[k]?.bidPrice,b[k].askPrice,b[k].bidPrice,p[k].lastFundingRate,p[k].fundingIntervalHours||aInfo?.[k]?.fundingIntervalHours,t[k].quoteVolume,NaN));
-  },
-  async MEXC(){
-    const m='https://contract.mexc.com/api/v1/contract/';
-    const [s,f]=await Promise.all([get('https://api.mexc.com/api/v3/ticker/24hr'),get(m+'ticker')]);
-    if(!mxH){
-      const h={};
-      for(let i=0;i<40;i+=10)await Promise.all(C.slice(i,i+10).map(async c=>{try{h[c]=(await get(m+'funding_rate/'+c+'_USDT')).data.collectCycle}catch{}}));
-      mxH=h;
-    }
-    watch('MEXC',s.map(o=>[o.symbol,+o.lastPrice]));
-    const S=by(s,'symbol'), F=by(f.data,'symbol');
-    return each((c,k)=>{const a=S[k], b=F[c+'_USDT']||{};return one('MEXC',c,a.askPrice,a.bidPrice,b.ask1,b.bid1,b.fundingRate,mxH[c],b.amount24,a.quoteVolume)});
-  },
-  async Gate(){
-    const u='https://api.gateio.ws/api/v4/';
-    const [s,f,k]=await Promise.all([get(u+'spot/tickers'),get(u+'futures/usdt/tickers'),get(u+'futures/usdt/contracts')]);
-    if(!gtC||tick%20===0)gtC=await get(u+'spot/currencies').then(d=>by(d,'currency')).catch(()=>null);
-    const S=by(s,'currency_pair'), F=by(f,'contract'), K=by(k,'name');
-    return each(c=>{const p=c+'_USDT', a=S[p], b=F[p]||{}, w=gtC?.[c];
-      return {...one('Gate',c,a.lowest_ask,a.highest_bid,b.lowest_ask,b.highest_bid,b.funding_rate,K[p]?.funding_interval/3600,b.volume_24h_quote,a.quote_volume),dep:w&&!w.deposit_disabled,wd:w&&!w.withdraw_disabled}});
-  },
-  async KuCoin(){
-    const u='https://api.kucoin.com/api/', f1='https://api-futures.kucoin.com/api/v1/';
-    const [s,k,t]=await Promise.all([get(u+'v1/market/allTickers'),get(f1+'contracts/active'),get(f1+'allTickers')]);
-    if(!kuC||tick%20===0)kuC=await get(u+'v3/currencies').then(d=>by(d.data,'currency')).catch(()=>null);
-    const S=by(s.data.ticker,'symbol'), K=by(k.data,'symbol'), T=by(t.data,'symbol');
-    return each(c=>{const m=(c==='BTC'?'XBT':c)+'USDTM', a=S[c+'-USDT'], n=kuC?.[c]?.chains;
-      return {...one('KuCoin',c,a.sell,a.buy,T[m]?.bestAskPrice,T[m]?.bestBidPrice,K[m]?.fundingFeeRate,K[m]?.fundingRateGranularity/36e5,K[m]?.turnoverOf24h,a.volValue),dep:n?.some(x=>x.isDepositEnabled),wd:n?.some(x=>x.isWithdrawEnabled)}});
-  },
-  async BingX(){
-    const u='https://open-api.bingx.com/openApi/';
-    const [s,f,p]=(await Promise.all([get(u+'spot/v1/ticker/24hr?timestamp='+Date.now()),get(u+'swap/v2/quote/ticker'),get(u+'swap/v2/quote/premiumIndex')])).map(d=>by(d.data,'symbol'));
-    return each(c=>{const k=c+'-USDT';return one('BingX',c,s[k].askPrice,s[k].bidPrice,f[k]?.askPrice,f[k]?.bidPrice,p[k]?.lastFundingRate,p[k]?.fundingIntervalHours,f[k]?.quoteVolume,s[k].quoteVolume)});
-  },
-  async WhiteBIT(){
-    const u='https://whitebit.com/api/';
-    const [s,f]=await Promise.all([get(u+'v1/public/tickers'),get(u+'v4/public/futures')]);
-    if(!wbC||tick%20===0)wbC=await get(u+'v4/public/assets').catch(()=>null);
-    const F=by(f.result.filter(x=>x.money_currency==='USDT'),'stock_currency');
-    return each(c=>{const a=s.result[c+'_USDT'].ticker, b=F[c]||{}, w=wbC?.[c];
-      return {...one('WhiteBIT',c,a.ask,a.bid,b.ask,b.bid,b.funding_rate,b.funding_interval_minutes/60,b.money_volume,a.deal),dep:w?.can_deposit,wd:w?.can_withdraw}});
-  },
-  async Binance(){
-    const s1='https://api.binance.com/api/v3/ticker/', f1='https://fapi.binance.com/fapi/v1/';
-    bInfo||=by(await get(f1+'fundingInfo'),'symbol');
-    if(!bVol||tick%20===0)bVol=by(await get(s1+'24hr?type=MINI'),'symbol');
-    const [s,f,b,p]=(await Promise.all([get(s1+'bookTicker'),get(f1+'ticker/24hr'),get(f1+'ticker/bookTicker'),get(f1+'premiumIndex')])).map(l=>by(l,'symbol'));
-    watch('Binance',Object.values(s).map(o=>[o.symbol,o.bidPrice>0&&o.askPrice>0?(+o.bidPrice + +o.askPrice)/2:0]));
-    return each((c,k)=>one('Binance',c,s[k].askPrice,s[k].bidPrice,b[k]?.askPrice,b[k]?.bidPrice,p[k]?.lastFundingRate,bInfo[k]?.fundingIntervalHours,f[k]?.quoteVolume,bVol[k].quoteVolume));
-  },
-  async Bybit(){
-    const u='https://api.bybit.com/v5/market/tickers?category=';
-    const [s,f]=(await Promise.all([get(u+'spot'),get(u+'linear')])).map(d=>by(d.result.list,'symbol'));
-    return each((c,k)=>{const g=f[k]||{};return one('Bybit',c,s[k].ask1Price,s[k].bid1Price,g.ask1Price,g.bid1Price,g.fundingRate,g.fundingIntervalHour,g.turnover24h,s[k].turnover24h)});
-  },
-  async OKX(){
-    const u='https://www.okx.com/api/v5/';
-    const [s,f]=(await Promise.all([get(u+'market/tickers?instType=SPOT'),get(u+'market/tickers?instType=SWAP')])).map(d=>by(d.data,'instId'));
-    if(!oFund||tick%20===0){
-      const n={};
-      await Promise.all(C.slice(0,40).map(async c=>{try{n[c]=(await get(u+'public/funding-rate?instId='+c+'-USDT-SWAP')).data[0]}catch{}}));
-      oFund=n;
-    }
-    return each(c=>{const a=s[c+'-USDT'], d=oFund[c]||{}, b=(oFund[c]&&f[c+'-USDT-SWAP'])||{};
-      return one('OKX',c,a.askPx,a.bidPx,b.askPx,b.bidPx,d.fundingRate,(d.nextFundingTime-d.fundingTime)/36e5,b.volCcy24h*b.last,a.volCcy24h)});
-  },
-  async Bitget(){
-    const u='https://api.bitget.com/api/v2/';
-    gInfo||=by((await get(u+'mix/market/contracts?productType=USDT-FUTURES')).data,'symbol');
-    if(!gCoins||tick%20===0)gCoins=await get(u+'spot/public/coins').then(d=>by(d.data,'coin')).catch(()=>null);
-    const [s,f]=(await Promise.all([get(u+'spot/market/tickers'),get(u+'mix/market/tickers?productType=USDT-FUTURES')])).map(d=>by(d.data,'symbol'));
-    return each((c,k)=>({...one('Bitget',c,s[k].askPr,s[k].bidPr,f[k]?.askPr,f[k]?.bidPr,f[k]?.fundingRate,gInfo[k]?.fundInterval,f[k]?.usdtVolume,s[k].usdtVolume),
-      dep:gCoins?.[c]?.chains.some(n=>n.rechargeable==='true'),wd:gCoins?.[c]?.chains.some(n=>n.withdrawable==='true')}));
-  }
-};
+async function loadBybit(){
+ const d=await json('https://api.bybit.com/v5/market/tickers?category=linear');
+ (d.result?.list||[]).filter(x=>x.symbol.endsWith('USDT')).forEach(x=>add('Bybit',x.symbol,x.fundingRate,x.fundingIntervalHour||8,x.markPrice,x.nextFundingTime));
+}
+async function loadOKX(){
+ const d=await json('https://www.okx.com/api/v5/public/funding-rate?instId=BTC-USDT-SWAP');
+ const all=await json('https://www.okx.com/api/v5/public/instruments?instType=SWAP');
+ const inst=(all.data||[]).filter(x=>x.instId.endsWith('-USDT-SWAP'));
+ const results=await Promise.all(inst.map(async x=>{try{const z=await json('https://www.okx.com/api/v5/public/funding-rate?instId='+encodeURIComponent(x.instId));return z.data?.[0]}catch{return null}}));
+ results.filter(Boolean).forEach(x=>add('OKX',x.instId,x.fundingRate,(+x.nextFundingTime- +x.fundingTime)/3600000||8,x.markPx,x.nextFundingTime));
+}
+async function loadBitget(){
+ const d=await json('https://api.bitget.com/api/v2/mix/market/tickers?productType=USDT-FUTURES');
+ (d.data||[]).filter(x=>x.symbol.endsWith('USDT')).forEach(x=>add('Bitget',x.symbol,x.fundingRate,x.fundingInterval||8,x.markPrice,x.nextFundingTime));
+}
+async function loadGate(){
+ const d=await json('https://api.gateio.ws/api/v4/futures/usdt/contracts');
+ const xs=d.filter(x=>x.in_delisting===false&&x.name.endsWith('_USDT'));
+ const results=await Promise.all(xs.map(async x=>{try{const t=await json('https://api.gateio.ws/api/v4/futures/usdt/tickers?contract='+encodeURIComponent(x.name));return {x,t:t[0]}}catch{return null}}));
+ results.filter(x=>x?.t).forEach(({x,t})=>add('Gate',x.name,t.funding_rate,+x.funding_interval/3600||8,t.mark_price,t.funding_next_apply*1000));
+}
 async function refresh(){
-  if(paused||busy||document.hidden)return;
-  busy=true;
-  const res=await Promise.allSettled(cex.map(x=>off.has(x)?Promise.resolve([]):sources[x]()));
-  const ok=[], bad=[], got={};
-  res.forEach((r,i)=>{
-    const v=r.status==='fulfilled'?r.value.filter(e=>(e.sa>0&&e.sb>0)||(e.fa>0&&e.fb>0)):[];
-    if(v.length){ok.push(cex[i]);v.forEach(e=>(got[e.c]||=[]).push(e))}
-    else if(!off.has(cex[i]))bad.push(cex[i]);
-  });
-  rows.length=0;
-  for(const c of C){
-    fd[c]=got[c]||[];
-    const m=fd[c][0];
-    if(m){
-      if(src[c]!==m.x){ph[c]=[];src[c]=m.x}
-      ph[c].push((m.sa+m.sb)/2);
-      if(ph[c].length>21)ph[c].shift();
-    }else{ph[c]=[];src[c]=null}
-    for(const a of fd[c])for(const b of fd[c]){
-      const add=(t,buy,sell,vol)=>buy>0&&sell>0&&sell<buy*1.2&&rows.push({t,c,a:a.x,b:b.x,p:buy,g:(sell/buy-1)*100,fa:a.r,fb:b.r,h:b.h,vol});
-      add(1,a.sa,b.fb,Math.min(a.sv,b.v));
-      if(a!==b){add(0,a.sa,b.sb,Math.min(a.sv,b.sv));add(2,a.fa,b.fb,Math.min(a.v,b.v))}
-    }
-  }
-  $('status').textContent=C.length+' coins. '+(ok.length?'Live from '+ok.join(', ')+' at '+new Date().toLocaleTimeString()+'.':'No exchange connected.')+(bad.length?' Not connected: '+bad.join(', ')+'.':'');
-  tick++; busy=false; stamp(); render(); notify();
+ if(busy)return;busy=true;$('liveState').textContent='Updating';
+ const loaders=[loadBinance,loadBybit,loadOKX,loadBitget,loadGate];
+ const results=await Promise.allSettled(loaders.map(f=>f()));
+ results.forEach((r,i)=>states[venues[i]]={ok:r.status==='fulfilled',time:now(),error:r.status==='rejected'?String(r.reason?.message||'Unavailable'):''});
+ markets=markets.filter(x=>x.exchange&&x.coin);
+ // Each loader adds to shared markets; remove duplicates by venue/coin, keeping last.
+ const unique=new Map();markets.forEach(x=>unique.set(x.exchange+'|'+x.coin,x));markets=[...unique.values()];
+ lastUpdate=Date.now();busy=false;render();
+ const ok=Object.values(states).filter(x=>x.ok).length;$('liveState').textContent=ok?'Live · '+ok+'/'+venues.length:'Offline';
+ $('updated').textContent='Updated '+now();$('dataAge').textContent='UPDATED JUST NOW';
 }
-cex.forEach(x=>$('ex').add(new Option(x,x)));
-types.forEach((name,i)=>{
-  const b=document.createElement('button');
-  b.textContent=name;
-  b.hidden=i===6;
-  b.onclick=()=>{tab=i;render();if(i===3)dexRefresh()};
-  $('tabs').append(b);
-});
-const ph={};
-function pumps(q){
-  const need=Math.max(.5,+$('move').value||0), n=+$('win').value, dir=+$('dir').value, out=[];
-  let count=0;
-  for(const k in hist){
-    const [x,c]=k.split(' '), a=hist[k].slice(-n-1);
-    if(!single(x)||!match(c,q)||a.length<2)continue;
-    count++;
-    const from=a[0], to=a[a.length-1], ch=(to/from-1)*100;
-    if(ch*dir>=0)out.push({x,c,from,to,ch});
-  }
-  if(!count)return '<li>Collecting prices… keep this page open for 1 minute.</li>';
-  out.sort((a,b)=>Math.abs(b.ch)-Math.abs(a.ch));
-  const hit=out.filter(o=>Math.abs(o.ch)>=need);
-  return `<li>Watching ${count} markets. ${hit.length?hit.length+' moved '+need+'% or more.':'Nothing moved '+need+'% yet. Biggest moves now:'}</li>`+(hit.length?hit:out).slice(0,30).map(o=>{
-    const w=gCoins?.[o.c]?.chains;
-    return `<li data-s="5|${o.x}|${o.c}|${o.ch<0?'d':'p'}"><div class="row big"><span>${o.c}</span><span class="${o.ch<0?'down':'up'}">${o.ch<0?'▼':'▲'} ${o.ch.toFixed(2)}%</span></div>
-    <div class="row"><span>${o.x}</span><span>${price(o.from)} to ${price(o.to)}</span></div>
-    <div class="row" ${mode==='dex'?'hidden':''}><small>Bitget</small><small>${openText(w?.some(z=>z.rechargeable==='true'),'Deposit')} · ${openText(w?.some(z=>z.withdrawable==='true'),'Withdraw')}</small></div></li>`;
-  }).join('');
+function filtered(){
+ const q=$('search').value.trim().toUpperCase(),ex=$('exchange').value;
+ return markets.filter(x=>(!q||x.coin.includes(q))&&(!ex||x.exchange===ex));
 }
-function cexTab(q,ex){
-  const c=C.find(k=>k===q)||C.find(k=>k.includes(q)), now=Date.now();
-  if(!c)return '<li>No coin matches. Try BTC or ETH.</li>';
-  return fd[c].filter(p=>!ex||p.x===ex).map(p=>`<li><div class="row big"><span>${p.x}</span><span>${c}</span></div>
-    <div class="row"><span>Spot</span><span>${p.sa>0?price(p.sa):'none'}</span></div>
-    <div class="row"><span>Futures</span><span>${p.fa>0?price(p.fa):'none'}</span></div>
-    ${isFinite(p.r)?`<div class="row"><small>Funding ${p.r.toFixed(4)}% every ${p.h}h</small><small>next in ${dur(p.h*36e5-now%(p.h*36e5))}</small></div>`:''}
-    <div class="row"><small>24h spot volume</small><small>$${(p.sv||0).toFixed(1)}M</small></div>
-    ${wallet(c,p.x)}</li>`).join('')||'<li>No data from this exchange yet.</li>';
+function render(){
+ const data=filtered(),sort=$('sort').value;
+ const groups=new Map();data.forEach(x=>{if(!groups.has(x.coin))groups.set(x.coin,[]);groups.get(x.coin).push(x)});
+ let opportunities=[];
+ groups.forEach((list,coin)=>{if(list.length<2)return;list.sort((a,b)=>a.rate-b.rate);const low=list[0],high=list[list.length-1];opportunities.push({coin,low,high,spread:high.rate-low.rate})});
+ opportunities.sort((a,b)=>b.spread-a.spread);
+ if(sort==='abs')data.sort((a,b)=>Math.abs(b.rate)-Math.abs(a.rate));else if(sort==='coin')data.sort((a,b)=>a.coin.localeCompare(b.coin));else data.sort((a,b)=>a.coin.localeCompare(b.coin)||b.rate-a.rate);
+ $('fundRows').innerHTML=data.length?data.slice(0,250).map(x=>`<tr><td class="coin">${safe(x.coin)}</td><td class="exchange">${safe(x.exchange)}</td><td class="rate ${x.rate>=0?'green':'red'}">${pct(x.rate)}</td><td>${x.interval}h</td><td>${x.price?'$'+fmt(x.price,6):'—'}</td><td>${x.next?new Date(x.next).toLocaleTimeString('en-GB',{timeZone:'Asia/Karachi',hour:'2-digit',minute:'2-digit'})+' PKT':'—'}</td></tr>`).join(''):'<tr><td colspan="6" class="empty">No matching live markets. Try another exchange or coin.</td></tr>';
+ $('marketCount').textContent=data.length.toLocaleString();$('oppCount').textContent=opportunities.length.toLocaleString();
+ const best=opportunities[0];$('bestSpread').textContent=best?fmt(best.spread,4)+'%':'—';$('bestPair').textContent=best?best.coin+' · '+best.low.exchange+' ↔ '+best.high.exchange:'Need two exchanges reporting same asset';
+ const hi=[...markets].sort((a,b)=>b.rate-a.rate)[0];$('highest').textContent=hi?pct(hi.rate):'—';$('highestCoin').textContent=hi?hi.coin+' · '+hi.exchange:'Across loaded markets';
+ $('exchangeRows').innerHTML=venues.map(v=>{const s=states[v]||{};const count=markets.filter(x=>x.exchange===v).length;return `<tr><td class="coin">${v}</td><td>${count||'—'}</td><td class="${s.ok?'green':'red'}">${s.ok?'● Connected':'● Unavailable'}</td><td>${s.time||'—'}</td></tr>`}).join('');
 }
-const openText=(ok,n)=>ok===undefined?`${n} unknown`:`<span class="${ok?'up':'down'}">${n} ${ok?'open':'closed'}</span>`;
-function wallet(c,x){
-  const p=fd[c].find(e=>e.x===x);
-  return `<div class="row"><small>${x}</small><small>${x==='Hyperliquid'||x==='Aster'?'DEX: uses your wallet':p?openText(p.dep,'Deposit')+' · '+openText(p.wd,'Withdraw'):'not connected'}</small></div>`;
+function calculate(){
+ const size=Math.max(0,+$('size').value||0),hours=Math.max(0,+$('hours').value||0),lr=+$('longRate').value||0,sr=+$('shortRate').value||0,li=Math.max(1,+$('longInterval').value||8),si=Math.max(1,+$('shortInterval').value||8),fees=Math.max(0,+$('fees').value||0),costs=Math.max(0,+$('costs').value||0);
+ const longPayments=Math.floor(hours/li),shortPayments=Math.floor(hours/si);
+ const gross=size*((-lr/100)*longPayments+(sr/100)*shortPayments);
+ const net=gross-size*fees/100-costs;
+ $('net').textContent=(net<0?'−':'')+'$'+Math.abs(net).toFixed(2);$('net').className=net>=0?'':'red';
+ $('gross').textContent='Gross funding: '+(gross<0?'−':'')+'$'+Math.abs(gross).toFixed(2)+' · Long payments: '+longPayments+' · Short payments: '+shortPayments;
+ $('calcNote').textContent='Estimated net after '+fees.toFixed(3)+'% total fees and $'+costs.toFixed(2)+' costs. Rates assumed unchanged.';
 }
-function blocked(r){
-  const a=fd[r.c].find(e=>e.x===r.a), b=fd[r.c].find(e=>e.x===r.b);
-  return (r.t===0||r.t===3)&&(a?.wd===false||b?.dep===false)?'<small class="down"><b>Transfer blocked: you cannot move this coin now.</b></small>':'';
-}
-function closed(c){
-  return [['dep','Deposit'],['wd','Withdraw']].map(([k,n])=>{
-    const l=fd[c].filter(e=>!e[k]).map(e=>e.x);
-    return `<div><small class="${l.length?'down':'up'}">${n} ${l.length?'closed on '+l.join(', '):'open on all CEXs'}</small></div>`;
-  }).join('');
-}
-const dur=ms=>`${Math.floor(ms/36e5)}h ${Math.floor(ms/6e4)%60}m`;
-function funding(q,ex,amt,f,min,vol,key){
-  const now=Date.now(), H=+$('hold').value, left=p=>p.h*36e5-now%(p.h*36e5), out=[];
-  for(const c in fd){
-    if(!match(c,q))continue;
-    let best;
-    const L=fd[c].filter(p=>p.fa>0&&isFinite(p.r));
-    for(const a of L)for(const b of L){
-      const v=Math.min(a.v,b.v);
-      if(a===b||!pairOk(a.x,b.x)||v<vol||(ex&&a.x!==ex&&b.x!==ex))continue;
-      const first=Math.min(left(a),left(b)), end=now+(H?H*36e5:first);
-      const n=p=>Math.floor(end/(p.h*36e5))-Math.floor(now/(p.h*36e5));
-      const na=n(a), nb=n(b), fund=nb*b.r-na*a.r, net=fund-400*f;
-      if(!best||net>best.net)best={c,a,b,na,nb,fund,net,vol:v,left:first};
-    }
-    if(best&&best.net>=min)out.push(best);
-  }
-  out.sort((x,y)=>(key==='left'?x.left-y.left:y[key]-x[key])||y.net-x.net).slice(0,60);
-  const money=p=>`<span class="${p<0?'down':'up'}">${p<0?'−':'+'}$${Math.abs(amt*p/100).toFixed(2)}</span>`;
-  const leg=(side,p,get,n)=>`<div class="row"><span>${side} on ${p.x}</span><span class="${get<0?'down':'up'}">you ${get<0?'pay':'get'} ${Math.abs(get).toFixed(3)}%</span></div>
-    <div class="row"><small>Every ${p.h}h, next in ${dur(left(p))}</small><small>payments: ${n}</small></div>`;
-  return out.map(o=>`<li data-s="4|${o.c}|${o.a.x}|${o.b.x}"><div class="row big"><span>${o.c}</span><span class="${o.net<0?'down':'up'}">${o.net.toFixed(2)}%</span></div>
-    ${leg('Long',o.a,-o.a.r,o.na)}${leg('Short',o.b,o.b.r,o.nb)}
-    <div class="row"><small>Funding total</small><small>${money(o.fund)}</small></div>
-    <div class="row"><small>Trading fees (4 trades)</small><small>${money(-400*f)}</small></div>
-    <div class="row"><b>Result</b><b>${money(o.net)}</b></div>
-    ${wallet(o.c,o.a.x)}${wallet(o.c,o.b.x)}${o.a.r<0&&o.b.r>0?'<small class="up">Both sides pay you.</small>':''}</li>`).join('')
-    ||'<li>No trade matches. Choose a longer holding time or set minimum net gain to -1.</li>';
-}
-const open=new Set();
-let fav=new Set(), favOnly=false;
-const banned=new Set(), DEXES=['Hyperliquid','Aster'], TABS={cex:[0,1,2,4,5],dex:[1,2,4,5],mix:[0,1,2,3,4]};
-let mode='cex';
-const isDex=x=>DEXES.includes(x);
-const single=x=>mode==='mix'||isDex(x)===(mode==='dex');
-const pairOk=(a,b)=>mode==='mix'?isDex(a)!==isDex(b):single(a)&&single(b);
-try{JSON.parse(localStorage.getItem('block')||'[]').forEach(c=>banned.add(c))}catch{}
-try{fav=new Set(JSON.parse(localStorage.getItem('favs'))||[])}catch{}
-const match=(c,q)=>c.includes(q)&&(!favOnly||fav.has(c))&&!banned.has(c);
-function opps(){
-  const f=(+$('fee').value||0)/100, q=$('q').value.trim().toUpperCase(), mv=+$('vol').value||0, out=[];
-  for(const r of rows){
-    if(r.t||!pairOk(r.a,r.b)||!match(r.c,q)||r.vol<mv)continue;
-    const net=((1+r.g/100)*(1-f)/(1+f)-1)*100;
-    const a=fd[r.c].find(e=>e.x===r.a), b=fd[r.c].find(e=>e.x===r.b);
-    out.push({c:r.c,a:r.a,b:r.b,p:r.p,s:r.p*(1+r.g/100),net,warn:net>3||a?.wd===false||b?.dep===false});
-  }
-  return out.sort((x,y)=>y.net-x.net);
-}
-function stats(){
-  const o=opps(), pos=o.filter(x=>x.net>0), amt=+$('amt').value||0;
-  let vol=0;
-  for(const c of C)for(const e of fd[c])vol+=e.sv||0;
-  $('stats').innerHTML=[['Opportunities',pos.length],['Best opportunity',o[0]?o[0].net.toFixed(2)+'%':'…'],['24h spot volume','$'+(vol/1000).toFixed(1)+'B'],['Average profit',pos.length?(pos.reduce((t,x)=>t+x.net,0)/pos.length).toFixed(2)+'%':'…']].map(([n,v])=>`<div><small>${n}</small><b>${v}</b></div>`).join('');
-  $('top').innerHTML='<tr><th>Coin</th><th>%</th><th>Buy on</th><th>Sell on</th><th>Buy</th><th>Sell</th><th>Profit</th><th></th></tr>'+o.slice(0,8).map(r=>`<tr><td data-coin="${r.c}"><b>${r.c}</b>${r.warn?' ⚠':''}<br><small data-since="${mark('0|'+r.c+'|'+r.a+'|'+r.b)}">0s</small></td><td class="${r.net<0?'down':'up'}">${r.net.toFixed(2)}%</td><td>${r.a}</td><td>${r.b}</td><td>${price(r.p)}</td><td>${price(r.s)}</td><td>$${(amt*r.net/100).toFixed(2)}</td><td><a class="trade" target="_blank" rel="noopener" href="https://${TRADE[r.a].replace('#',r.c)}">Trade</a></td></tr>`).join('');
-  $('watch').innerHTML=(fav.size?[...fav]:['BTC','ETH','SOL','XRP']).filter(c=>!banned.has(c)).map(c=>{
-    const m=fd[c]?.[0], p=m&&((m.sa+m.sb)/2||(m.fa+m.fb)/2), o=bVol?.[c+'USDT']?.openPrice, ch=p&&o?(p/o-1)*100:null;
-    return `<button data-coin="${c}"><b>${c}</b><span>${p?price(p):'…'}</span><span class="${ch<0?'down':'up'}">${ch==null?'':ch.toFixed(2)+'%'}</span></button>`;
-  }).join('');
-}
-function deco(){
-  $('list').dataset.tab=tab;
-  for(const li of $('list').children){
-    if(li.dataset.s){const t=mark(li.dataset.s);li.insertAdjacentHTML('beforeend',`<div class="age">⏱ Appeared ${when(t)} · <span data-since="${t}">${age(t)}</span> ago</div>`)}
-    if(!li.firstElementChild||tab===3)continue;
-    const t=i=>li.children[i]?.firstElementChild?.textContent||'';
-    const c=tab===6?li.children[0].lastElementChild.textContent:t(0);
-    li.dataset.c=c;
-    li.dataset.k=tab+t(0)+(tab<4?t(1)+t(2):tab===4?t(1)+t(3):tab===6?c:'');
-    li.classList.toggle('open',open.has(li.dataset.k));
-    li.insertAdjacentHTML('beforeend',`<button class="star">${fav.has(c)?'★ Saved':'☆ Save'} ${c}</button> <button class="ban">🚫 Block ${c}</button>`);
-  }
-  stats();
-}
-$('list').onclick=e=>{
-  const a=e.target.dataset.del;
-  if(a){tokens=tokens.filter(t=>t.a!==a);delete dx[a];save();render();return}
-  const li=e.target.closest('li');
-  if(!li?.dataset.k)return;
-  if(e.target.matches('.ban'))return block(li.dataset.c);
-  if(e.target.matches('.star')){
-    const c=li.dataset.c;
-    fav.has(c)?fav.delete(c):fav.add(c);
-    try{localStorage.setItem('favs',JSON.stringify([...fav]))}catch{}
-  }else open.has(li.dataset.k)?open.delete(li.dataset.k):open.add(li.dataset.k);
-  render();
-};
-$('fav').onclick=()=>{favOnly=!favOnly;$('fav').setAttribute('aria-pressed',favOnly);render()};
-let tokens=[];
-const dx={};
-try{tokens=JSON.parse(localStorage.getItem('tokens'))||[]}catch{}
-const esc=v=>String(v??'').replace(/[&<>"']/g,ch=>'&#'+ch.charCodeAt(0)+';');
-const save=()=>{try{localStorage.setItem('tokens',JSON.stringify(tokens))}catch{}};
-const same=(a,b)=>a.startsWith('0x')?a.toLowerCase()===b.toLowerCase():a===b;
-function track(s){if(/^[A-Z0-9]{1,12}$/.test(s)&&!C.includes(s)){C.push(s);fd[s]=[];oFund=null}}
-tokens.forEach(t=>track(t.s));
-async function lookup(a){
-  const d=await get('https://api.dexscreener.com/latest/dex/search?q='+a);
-  return (d.pairs||[]).filter(p=>same(a,p.baseToken.address)&&+p.priceUsd>0).sort((x,y)=>(y.liquidity?.usd||0)-(x.liquidity?.usd||0))[0];
-}
-let dexBusy=false;
-const okAddr=x=>/^(0x[0-9a-fA-F]{40}|[1-9A-HJ-NP-Za-km-z]{32,44})$/.test(x||'');
-function autoTokens(){
-  return C.slice(0,40).flatMap(c=>{
-    if(tokens.some(t=>t.s===c))return [];
-    const l=[...(gCoins?.[c]?.chains||[]),...(kuC?.[c]?.chains||[])].filter(x=>okAddr(x.contractAddress));
-    const p=l.find(x=>/erc20/i.test(x.chain||x.chainName))||l[0];
-    return p?[{a:p.contractAddress,s:c,auto:true}]:[];
-  });
-}
-async function dexRefresh(){
-  if(paused||dexBusy||tab!==3||document.hidden)return;
-  dexBusy=true;
-  await Promise.all([...tokens,...autoTokens()].map(async t=>{try{dx[t.a]=await lookup(t.a)}catch{delete dx[t.a]}}));
-  dexBusy=false;
-  render();
-}
-$('add').onclick=async()=>{
-  const a=$('addr').value.trim(), msg=t=>$('msg').textContent=t;
-  if(!/^(0x[0-9a-fA-F]{40}|[1-9A-HJ-NP-Za-km-z]{32,44})$/.test(a))return msg('That is not a token contract address.');
-  if(tokens.some(t=>same(a,t.a)))return msg('Already added.');
-  msg('Searching…');
-  try{
-    const p=await lookup(a);
-    if(!p)return msg('No DEX market found for this address.');
-    const s=p.baseToken.symbol.toUpperCase();
-    tokens.push({a,s});dx[a]=p;save();track(s);
-    $('addr').value='';tab=3;msg('Added.');render();refresh();
-  }catch{msg('Could not reach DexScreener. Try again.')}
-};
-function dexTab(q){
-  const cards=[];
-  for(const t of [...tokens,...autoTokens()]){
-    if(!match(t.s,q))continue;
-    const p=dx[t.a], del=t.auto?'':`<button data-del="${esc(t.a)}">Remove</button>`;
-    if(!p){
-      if(!t.auto)cards.push([-999,`<li class="open"><div class="row big"><span>${esc(t.s)}</span><span>No data yet</span></div>${del}</li>`]);
-      continue;
-    }
-    if(t.auto&&!(p.liquidity?.usd>1e5))continue;
-    const d=+p.priceUsd;
-    const g=(fd[t.s]||[]).filter(e=>e.sa>0&&e.sb>0).map(e=>{
-      const a=(e.sb/d-1)*100, b=(d/e.sa-1)*100;
-      return {e,v:Math.max(a,b),side:a>b?'buy on DEX':'buy on CEX'};
-    }).sort((x,y)=>y.v-x.v).slice(0,3);
-    const rowsHtml=g.map(({e,v,side})=>{
-      const ok=e.x==='Bitget'&&gCoins?.[t.s]?.chains.some(n=>n.contractAddress&&same(t.a,n.contractAddress));
-      return `<div class="row"><span>${e.x}${ok?' ✓':''}</span><span class="${v<0?'down':'up'}">${side} ${v.toFixed(2)}%</span></div>`;
-    }).join('');
-    cards.push([g[0]?.v??-999,`<li class="open" data-s="3|${esc(t.s)}"><div class="row big"><span>${esc(t.s)}</span><span>${price(d)}</span></div>
-    <div><small>${esc(p.baseToken.name)} · ${esc(p.chainId)} · ${esc(p.dexId)} · liquidity $${Math.round(p.liquidity?.usd||0).toLocaleString('en-US')}</small></div>
-    ${rowsHtml||'<div><small>No connected exchange lists this symbol.</small></div>'}${del}</li>`]);
-  }
-  return cards.sort((a,b)=>b[0]-a[0]).map(c=>c[1]).join('')||'<li>Loading DEX prices… wait 30 seconds. You can also add a token by address.</li>';
-}
-const price=n=>'$'+n.toLocaleString('en-US',n<1?{maximumSignificantDigits:5}:{maximumFractionDigits:n>100?2:4});
-function render(){draw();deco()}
-function draw(){
-  [...$('tabs').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===tab));
-  $('hint').textContent=tab===3?'DEX price against exchanges. ✓ means Bitget lists the same address. Without ✓, the exchange coin may be a different token. Gaps are before fees, gas and slippage.':tab===6?'One coin on each exchange. Type a coin name; BTC shows first.':tab===5?'Coins whose price rose or fell sharply. A pump can reverse in seconds.':tab===4?'Long on one exchange, short on another. A plus rate means longs pay shorts; a minus rate means shorts pay longs. Trade amount is for each side.':tab===1||tab===2?'With futures, a gain happens only if the two prices come together.':'';
-  const q=$('q').value.trim().toUpperCase(), ex=$('ex').value;
-  const amt=Math.max(0,+$('amt').value||0), f=Math.max(0,+$('fee').value||0)/100, min=+$('min').value||0;
-  const fut=tab===1||tab===2, vol=+$('vol').value||0, key=$('sort').value;
-  $('holdbox').hidden=tab!==4;
-  ['ex','amt','fee','min','vol','sort'].forEach(id=>$(id).parentElement.hidden=tab===3||tab===5||(tab===6&&id!=='ex'));
-  document.querySelectorAll('.pd').forEach(e=>e.hidden=tab!==5);
-  if(tab===3){$('list').innerHTML=dexTab(q);return}
-  if(tab===5){$('list').innerHTML=pumps(q);return}
-  if(tab===6){$('list').innerHTML=cexTab(q,ex);return}
-  if(tab===4){$('list').innerHTML=funding(q,ex,amt,f,min,vol,key);return}
-  const list=rows.filter(r=>r.t===tab&&pairOk(r.a,r.b)&&match(r.c,q)&&(!ex||r.a===ex||r.b===ex)&&r.vol>=vol)
-    .map(r=>{const sell=r.p*(1+r.g/100), ms=r.h*36e5, left=ms-Date.now()%ms;
-      const fund=tab===1?r.fb:tab===2?r.fb-r.fa:0;
-      return{...r,sell,fund,left,net:sell*(1-f)/(r.p*(1+f))-1}})
-    .filter(r=>r.net*100>=min)
-    .sort((x,y)=>(key==='left'?(fut?x.left-y.left:0):y[key]-x[key])||y.net-x.net);
-  $('list').innerHTML=list.map(r=>{
-    const cls=r.net<0?'down':'up';
-    return `<li data-s="${r.t}|${r.c}|${r.a}|${r.b}"><div class="row big"><span>${r.c}</span><span class="${cls}">${(r.net*100).toFixed(2)}%</span></div>
-    <div class="row"><span>Buy on ${r.a}</span><span>${price(r.p)}</span></div>
-    <div class="row"><span>Sell on ${r.b}</span><span>${price(r.sell)}</span></div>
-    <div class="row"><small>Estimated result</small><small class="${cls}">$${(amt*r.net).toFixed(2)}</small></div>
-    ${fut?`<div class="row"><small>Funding rate, every ${r.h}h</small><small class="${r.fund<0?'down':'up'}">${r.fund.toFixed(3)}% ($${(amt*r.fund/100).toFixed(2)})</small></div>
-    <div class="row"><small>Next funding in</small><small>${Math.floor(r.left/36e5)}h ${Math.floor(r.left/6e4)%60}m</small></div>`:''}
-    <div class="row"><small>24h volume</small><small>$${r.vol.toFixed(1)}M</small></div>${wallet(r.c,r.a)}${r.a===r.b?'':wallet(r.c,r.b)}${blocked(r)}</li>`;
-  }).join('')||'<li>No gaps match. Lower the minimum gain or clear a filter.</li>';
-}
-['q','ex','amt','fee','min','vol','sort','hold','move','win','dir'].forEach(id=>$(id).addEventListener('input',render));
-$('pause').onclick=()=>{paused=!paused;$('pause').textContent=paused?'Resume':'Pause'};
-const TRADE={Binance:'www.binance.com/en/trade/#_USDT',Bybit:'www.bybit.com/trade/spot/#/USDT',OKX:'www.okx.com/trade-spot/#-USDT',Bitget:'www.bitget.com/spot/#USDT',MEXC:'www.mexc.com/exchange/#_USDT',Gate:'www.gate.io/trade/#_USDT',KuCoin:'www.kucoin.com/trade/#-USDT',BingX:'bingx.com/en/spot/#USDT',WhiteBIT:'whitebit.com/trade/#-USDT',Aster:'www.asterdex.com',Hyperliquid:'app.hyperliquid.xyz/trade/#'};
-const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
-const keep=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
-const off=new Set(load('off',[])), seen=new Set(), log=[];
-let cc='BTC', cr='24h', tz=load('tz','Asia/Karachi'), ac, timer, unread=0;
-Object.entries(load('cfg',{})).forEach(([k,v])=>{if($(k))$(k).value=v});
-const clock=()=>$('clock').textContent=new Date().toLocaleTimeString('en-US',tz?{timeZone:tz}:{});
-function toast(t){$('toast').textContent=t;$('toast').className='show';clearTimeout(timer);timer=setTimeout(()=>$('toast').className='',4000)}
-function beep(){if(!ac)return;const o=ac.createOscillator();o.connect(ac.destination);o.frequency.value=880;o.start();o.stop(ac.currentTime+.15)}
-function notify(){
-  const min=+$('alertAt').value||.5;
-  opps().filter(o=>o.net>=min&&!seen.has(o.c+o.a+o.b)).slice(0,3).forEach(o=>{
-    seen.add(o.c+o.a+o.b);
-    log.unshift(`${$('clock').textContent} · ${o.c} +${o.net.toFixed(2)}% · ${o.a} → ${o.b}${o.warn?' ⚠ check':''}`);
-    unread++;toast(log[0]);beep();
-  });
-  log.length=Math.min(log.length,20);
-  $('alerts').innerHTML=log.map(t=>`<p>${t}</p>`).join('')||'No alerts yet.';
-  $('badge').textContent=unread||'';
-}
-async function chart(){
-  const [iv,n]={'1h':['1m',60],'24h':['15m',96],'7d':['1h',168],'30d':['4h',180]}[cr], coin=cc;
-  document.querySelectorAll('[data-r]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.r===cr));
-  $('ctitle').textContent=coin+' / USDT';
-  try{
-    const k=await get(`https://api.binance.com/api/v3/klines?symbol=${coin}USDT&interval=${iv}&limit=${n}`);
-    const hi=Math.max(...k.map(c=>+c[2])), lo=Math.min(...k.map(c=>+c[3])), y=v=>10+(hi-v)/(hi-lo||1)*200, w=600/k.length;
-    $('chart').innerHTML=k.map((c,i)=>{const col=+c[4]>=+c[1]?'#2ee98a':'#ff5d6c', x=i*w+w/2;
-      return `<path d="M${x} ${y(c[2])}V${y(c[3])}" stroke="${col}"/><rect x="${x-w*.35}" width="${w*.7}" y="${y(Math.max(c[1],c[4]))}" height="${Math.max(1,Math.abs(y(c[1])-y(c[4])))}" fill="${col}"/>`}).join('');
-    const last=+k[k.length-1][4], ch=(last/k[0][1]-1)*100;
-    $('cprice').innerHTML=`${price(last)} <span class="${ch<0?'down':'up'}">${ch.toFixed(2)}%</span>`;
-    $('crange').textContent=`High ${price(hi)} · Low ${price(lo)}`;
-  }catch{$('chart').innerHTML='';$('cprice').textContent='No chart data';$('crange').textContent=''}
-}
-function view(v){
-  document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));
-  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.view===v));
-  if(v==='alerts'){unread=0;$('badge').textContent=''}
-}
-document.addEventListener('click',e=>{
-  const d=e.target.closest('[data-view],[data-coin],[data-r]')?.dataset;
-  if(!d)return;
-  if(d.view)return view(d.view);
-  if(d.coin){cc=d.coin;view('dash');$('ctitle').scrollIntoView()}else cr=d.r;
-  chart();
-});
-cex.forEach(x=>$('checks').insertAdjacentHTML('beforeend',`<label><input type="checkbox" value="${x}" ${off.has(x)?'':'checked'}> ${x}</label>`));
-$('checks').onchange=e=>{
-  const x=e.target.value;
-  e.target.checked?off.delete(x):off.add(x);
-  for(const k in hist)if(k.startsWith(x+' '))delete hist[k];
-  keep('off',[...off]);refresh();
-};
-const theme=t=>{document.documentElement.dataset.theme=t;$('theme').textContent=t==='light'?'☀️':'🌙'};
-theme(load('theme','dark'));
-$('theme').onclick=()=>{const t=document.documentElement.dataset.theme==='light'?'dark':'light';theme(t);keep('theme',t)};
-$('tz').value=tz;
-$('tz').onchange=()=>{tz=$('tz').value;keep('tz',tz);clock()};
-$('sound').onclick=()=>{ac=ac?null:new AudioContext();$('sound').textContent=ac?'🔔 Sound on':'🔕 Sound off';beep()};
-$('scan').onclick=()=>{refresh();$('top').scrollIntoView({block:'center'})};
-$('savecfg').onclick=()=>{keep('cfg',Object.fromEntries(['amt','fee','min','vol','alertAt'].map(k=>[k,$(k).value])));toast('Settings saved')};
-clock();setInterval(clock,1000);
-chart();setInterval(()=>document.hidden||chart(),30000);
-async function loadCoins(){
-  const got=await Promise.allSettled([
-    get('https://api.gateio.ws/api/v4/spot/tickers').then(l=>l.map(x=>x.currency_pair).filter(p=>p.endsWith('_USDT')).map(p=>p.slice(0,-5))),
-    get('https://api.bybit.com/v5/market/tickers?category=spot').then(d=>d.result.list.map(x=>x.symbol).filter(p=>p.endsWith('USDT')).map(p=>p.slice(0,-4)))
-  ]);
-  const have=new Set(C);
-  for(const c of got.flatMap(r=>r.value||[])){
-    if(have.has(c)||!/^[A-Z0-9]{1,15}$/.test(c)||/\d[LS]$/.test(c))continue;
-    have.add(c);C.push(c);fd[c]=[];
-  }
-}
-function showBanned(){
-  $('banlist').innerHTML=[...banned].map(c=>`<button data-un="${c.replace(/[^A-Z0-9]/g,'')}">${c.replace(/[^A-Z0-9]/g,'')} ✕</button>`).join('')||'<small>No blocked coins.</small>';
-}
-function block(c,on=true){
-  on?banned.add(c):banned.delete(c);
-  try{localStorage.setItem('block',JSON.stringify([...banned]))}catch{}
-  showBanned();render();
-  if(on)toast(c+' blocked. Unblock it in Settings.');
-}
-$('banlist').onclick=e=>{const c=e.target.dataset.un;if(c)block(c,false)};
-$('badd').onclick=()=>{
-  const c=$('bname').value.trim().toUpperCase();
-  if(/^[A-Z0-9]{1,15}$/.test(c)){block(c);$('bname').value=''}
-};
-$('more').onclick=()=>{$('more').textContent=$('list').classList.toggle('all')?'Show fewer':'Show more results'};
-showBanned();
-const born=load('born',{});
-function mark(k){
-  const n=Date.now();
-  if(!born[k])born[k]=[n,n];else born[k][1]=n;
-  return born[k][0];
-}
-function age(t){const s=Math.max(0,Math.floor((Date.now()-t)/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60);return (h?h+'h ':'')+(h||m?m+'m ':'')+s%60+'s'}
-const when=t=>new Date(t).toLocaleString('en-US',{timeZone:'Asia/Karachi',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit',hour12:true})+' PKT';
-// a timer is removed only when fresh data shows the signal has gone
-function stamp(){
-  const f=(+$('fee').value||0)/100, min=+$('min').value||0, live=new Set();
-  for(const r of rows){
-    const net=((1+r.g/100)*(1-f)/(1+f)-1)*100, k=r.t+'|'+r.c+'|'+r.a+'|'+r.b;
-    if(net>=min){live.add(k);if(net>0)mark(k)}
-  }
-  const need=Math.max(.5,+$('move').value||0), n=+$('win').value||20;
-  for(const h in hist){
-    const a=hist[h].slice(-n-1), ch=(a[a.length-1]/a[0]-1)*100, [x,c]=h.split(' ');
-    if(Math.abs(ch)>=need){const k='5|'+x+'|'+c+'|'+(ch<0?'d':'p');live.add(k);mark(k)}
-  }
-  for(const k in born){
-    const [t,p,q,r]=k.split('|');
-    let gone=Date.now()-born[k][1]>6048e5;
-    if(t<'3'){const l=fd[p];if(!live.has(k)&&l&&l.some(e=>e.x===q)&&l.some(e=>e.x===r))gone=true}
-    else if(t==='5'){if(!live.has(k)&&hist[p+' '+q]?.length>n)gone=true}
-    if(gone)delete born[k];
-  }
-  keep('born',born);
-}
-document.addEventListener('visibilitychange',()=>keep('born',born));
-setInterval(()=>document.querySelectorAll('[data-since]').forEach(e=>e.textContent=age(+e.dataset.since)),1000);
-function setMode(m){
-  mode=TABS[m]?m:'cex';
-  document.body.dataset.mode=mode;
-  [...$('modes').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===mode));
-  [...$('tabs').children].forEach((b,i)=>b.hidden=!TABS[mode].includes(i));
-  if(!TABS[mode].includes(tab))tab=TABS[mode][0];
-  [...$('checks').children].forEach(l=>l.hidden=!single(l.firstChild.value));
-  [...$('ex').options].forEach(o=>o.hidden=!!o.value&&!single(o.value));
-  $('ex').value='';
-  $('mtitle').textContent={cex:'CEX scanners',dex:'DEX scanners',mix:'CEX + DEX scanners'}[mode];
-  keep('mode',mode);render();
-  if(tab===3)dexRefresh();
-}
-$('modes').onclick=e=>{const m=e.target.dataset.m;if(m)setMode(m)};
-setMode(load('mode','cex'));
-setInterval(refresh,15000);
-render();
-loadCoins().then(refresh);
-dexRefresh();
-setInterval(dexRefresh,30000);
+['size','hours','longRate','shortRate','longInterval','shortInterval','fees','costs'].forEach(id=>$(id).addEventListener('input',calculate));
+['search','exchange','sort'].forEach(id=>$(id).addEventListener('input',render));
+$('refresh').onclick=refresh;$('autoRefresh').onclick=()=>{auto=!auto;$('autoRefresh').textContent='Auto: '+(auto?'ON':'OFF')};
+venues.forEach(v=>$('exchange').add(new Option(v,v)));
+clock();setInterval(clock,1000);calculate();refresh();setInterval(()=>{if(auto&&!document.hidden)refresh()},60000);
 </script>
 </body>
 </html>
