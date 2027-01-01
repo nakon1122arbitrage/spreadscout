@@ -6,47 +6,49 @@
 <title>SpreadScout — live</title>
 <meta name="claude:search" content="A crypto arbitrage scanner using public exchange prices. Filter price gaps between exchanges, compare funding fees and payment times, compare spot and futures on each exchange, check whether deposits and withdrawals are open, and watch for sudden pumps and dumps. A phone-friendly list layout.">
 <style>
-:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#eef3f2;--card:#fff;--text:#10262a;--dim:#526a6e;--line:#d3e0de;--acc:#0b6e75;--on:#fff;--up:#08784f;--down:#b42335;--note:#ffe9b8;--nt:#4d3500;color-scheme:light}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e2226;--card:#163238;--text:#e7f2f1;--dim:#9cb8ba;--line:#2a4a50;--acc:#6fd3d0;--on:#062326;--up:#6ee0a8;--down:#ff98a2;--note:#4a3a10;--nt:#ffe9b8;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#0e2226;--card:#163238;--text:#e7f2f1;--dim:#9cb8ba;--line:#2a4a50;--acc:#6fd3d0;--on:#062326;--up:#6ee0a8;--down:#ff98a2;--note:#4a3a10;--nt:#ffe9b8;color-scheme:dark}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,sans-serif}
-main{max-width:720px;margin:auto;padding:14px}
-h1{margin:0;font-size:1.6rem}
-p{margin:6px 0;color:var(--dim)}
-.note{font-size:.8rem;background:var(--card);border-left:4px solid var(--acc);padding:6px 10px;border-radius:6px}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
-.stats div{background:var(--card);border-radius:12px;padding:10px;display:flex;flex-direction:column;min-width:0}
-.tabs{display:flex;gap:6px;overflow-x:auto;position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);padding:8px 0;z-index:2}
-button,input,select{font:inherit;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px;width:100%;min-width:0}
-button[aria-pressed="true"]{background:var(--acc);color:var(--on);font-weight:600}
-.tabs button{flex:none;width:auto;border-radius:20px;padding:7px 14px}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);--bg:#07111f;--card:#0d1b2e;--text:#eef5ff;--dim:#8ea3bf;--line:#1d3452;--acc:#22e27a;--on:#04200f;--up:#2ee98a;--down:#ff5d6c;color-scheme:dark}
+:root[data-theme="light"]{--bg:#eef3f9;--card:#fff;--text:#0d1b2e;--dim:#52657f;--line:#d5e0ee;--acc:#08834a;--on:#fff;--up:#08834a;--down:#c42b3b;color-scheme:light}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:radial-gradient(700px 400px at 90% 0,rgba(34,226,122,.14),transparent),var(--bg);color:var(--text);font:14px/1.45 system-ui,sans-serif}
+main{max-width:1000px;margin:auto;padding:12px 12px 90px}
+header{display:flex;align-items:center;gap:8px}
+h1{margin:0;font-size:1.35rem}h1 span{color:var(--acc)}h2{font-size:1rem;margin:4px 0 10px}
+.live{margin-left:auto;text-align:right;font-size:.75rem;color:var(--dim)}
+.note,label,small{font-size:.8rem;color:var(--dim)}
+.card,li,.stats div{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px}
+.card{margin:10px 0}
+.stats,.two,.filters{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.stats div{display:flex;flex-direction:column}.stats b{font-size:1.4rem;color:var(--acc)}
+button,input,select{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px;width:100%;min-width:0}
+.go,button[aria-pressed="true"]{background:var(--acc);color:var(--on);border-color:var(--acc);font-weight:700}
 .bar{display:grid;grid-template-columns:1fr auto;gap:8px}
-details{margin:8px 0}
-summary{color:var(--acc);font-weight:600;padding:4px 0}
-.filters{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
-label{font-size:.8rem;color:var(--dim)}
-ul{list-style:none;margin:0;padding:0}
-li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
-li.open{border-color:var(--acc)}
-.row{display:flex;justify-content:space-between;gap:12px;font-variant-numeric:tabular-nums}
-.big{font-size:1.15rem;font-weight:700}
-.up{color:var(--up)}.down{color:var(--down)}
-small{color:var(--dim)}
-.star{margin-top:8px}
+summary{color:var(--acc);font-weight:600}
+.checks{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}.checks input{width:auto;accent-color:var(--acc)}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:4px 0}.tabs button{flex:none;width:auto;border-radius:20px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;white-space:nowrap;font-size:.8rem}
+td,th{padding:9px 6px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--dim)}
+.trade{background:var(--acc);color:var(--on);padding:4px 10px;border-radius:8px;text-decoration:none;font-weight:700}
+ul{list-style:none;margin:0;padding:0}li{margin-bottom:8px}li.open{border-color:var(--acc)}
+.row{display:flex;justify-content:space-between;gap:12px}.big{font-size:1.2rem;font-weight:700}
+.up{color:var(--up)}.down{color:var(--down)}.star{margin-top:8px}
 #list li:not(.open)>:nth-child(n+4){display:none}
 #list[data-tab="4"] li:not(.open)>:nth-child(4){display:flex}
+svg{width:100%;height:220px}
+#watch button{display:grid;grid-template-columns:1fr 1fr 70px;text-align:left;margin-bottom:6px}
+nav{position:fixed;inset:auto 0 0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:4px 4px calc(4px + env(safe-area-inset-bottom,0px))}
+nav button{border:0;background:none;color:var(--dim);font-size:.72rem}nav button.on{color:var(--acc);font-weight:700}
+.view:not(.on){display:none}
+#toast{position:fixed;inset:auto 12px 80px;background:var(--card);border:1px solid var(--acc);border-radius:12px;padding:12px;display:none}#toast.show{display:block}
+@media(min-width:900px){body{padding-left:160px}nav{inset:0 auto 0 0;width:160px;flex-direction:column}.stats{grid-template-columns:repeat(4,1fr)}}
 </style>
 </head>
 <body>
 <main>
-<h1>SpreadScout</h1>
-<p>Find price gaps for the same coin across exchanges.</p>
+<header><h1>📈 Spread<span>Scout</span></h1><div class="live"><b class="up">●</b> Live · every 15s<br><span id="clock"></span></div><button id="theme" style="width:auto" aria-label="Change theme">🌙</button></header>
 <p class="note" id="status">Connecting to exchanges…</p>
+<section class="view on" id="v-dash">
 <div class="stats" id="stats"></div>
-<div class="tabs" id="tabs"></div>
-<p id="hint"></p>
-<div class="bar"><input id="q" placeholder="Search coin, e.g. BTC" aria-label="Coin"><button id="fav" aria-pressed="false">★ Saved</button></div>
+<div class="card"><h2>🔍 Search and scan</h2><div class="checks" id="checks"></div><div class="bar"><input id="q" placeholder="Search coin, e.g. BTC" aria-label="Coin"><button id="fav" aria-pressed="false">★ Saved</button></div>
 <div class="bar" style="margin-top:8px"><input id="addr" placeholder="Paste token contract address" aria-label="Token contract address" autocomplete="off"><button id="add">Add</button></div>
 <p><small>Contract address only. Never paste a private key or seed phrase.</small></p>
 <p id="msg"></p>
@@ -65,10 +67,18 @@ small{color:var(--dim)}
 <label style="grid-column:1/-1">Proxy address (only if needed)<input id="proxy" placeholder="https://name.workers.dev"></label>
 <label>Price updates<button id="pause">Pause</button></label>
 </div></details>
-<p><small>Tap a card to see details.</small></p>
-<ul id="list"></ul>
-<p><small>Estimates leave out withdrawal fees, network fees, slippage and price differences between exchanges. Funding rates can change before payment.</small></p>
+<div class="two"><button class="go" id="scan">⚡ Scan now</button><button id="savecfg">💾 Save settings</button></div></div>
+<div class="card"><h2 id="ctitle"></h2><div class="big" id="cprice"></div><div class="tabs"><button data-r="1h">1h</button><button data-r="24h">24h</button><button data-r="7d">7d</button><button data-r="30d">30d</button></div><svg id="chart" viewBox="0 0 600 220" preserveAspectRatio="none"></svg><small id="crange"></small></div>
+<div class="card"><h2>⚡ Top arbitrage opportunities</h2><div class="scroll"><table id="top"></table></div><small>Swipe sideways for more. After trading fees only. ⚠ = very large gap or transfer closed, so check first.</small></div>
+<h2>All scanners</h2><div class="tabs" id="tabs"></div><p id="hint"></p><ul id="list"></ul>
+</section>
+<section class="view" id="v-watch"><div class="card"><h2>⭐ Watchlist</h2><div id="watch"></div><small>Save coins with ☆ on a card. Tap a coin for its chart.</small></div></section>
+<section class="view" id="v-alerts"><div class="card"><h2>🔔 Live alerts</h2><div class="two"><button id="sound">🔕 Sound off</button><label>Alert at profit (%)<input id="alertAt" type="number" step="0.1" value="0.5"></label></div><div id="alerts">No alerts yet.</div><small>Alerts work while this page is open.</small></div></section>
+<section class="view" id="v-set"><div class="card"><h2>⚙️ Settings</h2><label>Time zone<select id="tz"><option value="Asia/Karachi">Pakistan (PKT)</option><option value="UTC">UTC</option><option value="">Phone time</option></select></label></div></section>
+<section class="view" id="v-about"><div class="card"><h2>ℹ️ About SpreadScout</h2><div class="two"><div>⚡ Live scanning</div><div>🎛 Filters</div><div>🔔 Sound and popup alerts</div><div>⭐ Saved coins</div><div>🧮 Fees included</div><div>📱 Made for phones</div><div>🔒 No login or API keys</div><div>🚀 Lightweight</div></div></div></section>
 </main>
+<div id="toast" role="status"></div>
+<nav><button class="on" data-view="dash">🏠<br>Home</button><button data-view="watch">⭐<br>Watchlist</button><button data-view="alerts">🔔<b id="badge" class="down"></b><br>Alerts</button><button data-view="set">⚙️<br>Settings</button><button data-view="about">ℹ️<br>About</button></nav>
 <script>
 const $=id=>document.getElementById(id);
 const C='BTC ETH SOL XRP DOGE AVAX LINK ADA BNB TRX DOT LTC BCH UNI AAVE NEAR APT ARB OP SUI ATOM FIL ETC INJ TIA SEI WLD HBAR ICP XLM ALGO RENDER FET LDO CRV ENA ONDO JUP TAO TON'.split(' ');
@@ -173,12 +183,12 @@ const sources={
 async function refresh(){
   if(paused||busy||document.hidden)return;
   busy=true;
-  const res=await Promise.allSettled(cex.map(x=>sources[x]()));
+  const res=await Promise.allSettled(cex.map(x=>off.has(x)?Promise.resolve([]):sources[x]()));
   const ok=[], bad=[], got={};
   res.forEach((r,i)=>{
     const v=r.status==='fulfilled'?r.value.filter(e=>e.sa>0&&e.sb>0&&e.fa>0&&e.fb>0&&isFinite(e.r)):[];
     if(v.length){ok.push(cex[i]);v.forEach(e=>(got[e.c]||=[]).push(e))}
-    else bad.push(cex[i]);
+    else if(!off.has(cex[i]))bad.push(cex[i]);
   });
   rows.length=0;
   for(const c of C){
@@ -196,7 +206,7 @@ async function refresh(){
     }
   }
   $('status').textContent=(ok.length?'Live from '+ok.join(', ')+' at '+new Date().toLocaleTimeString()+'.':'No exchange connected.')+(bad.length?' Not connected: '+bad.join(', ')+'.':'');
-  tick++; busy=false; render();
+  tick++; busy=false; render(); notify();
 }
 cex.forEach(x=>$('ex').add(new Option(x,x)));
 types.forEach((name,i)=>{
@@ -283,13 +293,26 @@ const open=new Set();
 let fav=new Set(), favOnly=false;
 try{fav=new Set(JSON.parse(localStorage.getItem('favs'))||[])}catch{}
 const match=(c,q)=>c.includes(q)&&(!favOnly||fav.has(c));
+function opps(){
+  const f=(+$('fee').value||0)/100, q=$('q').value.trim().toUpperCase(), mv=+$('vol').value||0, out=[];
+  for(const r of rows){
+    if(r.t||!match(r.c,q)||r.vol<mv)continue;
+    const net=((1+r.g/100)*(1-f)/(1+f)-1)*100;
+    const a=fd[r.c].find(e=>e.x===r.a), b=fd[r.c].find(e=>e.x===r.b);
+    out.push({c:r.c,a:r.a,b:r.b,p:r.p,s:r.p*(1+r.g/100),net,warn:net>3||a?.wd===false||b?.dep===false});
+  }
+  return out.sort((x,y)=>y.net-x.net);
+}
 function stats(){
-  const f=(+$('fee').value||0)/100;
-  let g, fu, m;
-  for(const r of rows){if(r.t)continue;const v=((1+r.g/100)*(1-f)/(1+f)-1)*100;if(!g||v>g.v)g={v,c:r.c}}
-  for(const c of C){if(fd[c].length<2)continue;const d=fd[c].map(p=>p.r*24/p.h), v=Math.max(...d)-Math.min(...d);if(!fu||v>fu.v)fu={v,c}}
-  for(const c in ph){const a=ph[c];if(a.length<2)continue;const v=(a[a.length-1]/a[0]-1)*100;if(!m||Math.abs(v)>Math.abs(m.v))m={v,c}}
-  $('stats').innerHTML=[['Best spot gap',g],['Funding gap/day',fu],['Top move',m]].map(([n,o])=>`<div><small>${n}</small><b>${o?o.c:'…'}</b><span class="${o&&o.v<0?'down':'up'}">${o?o.v.toFixed(2)+'%':''}</span></div>`).join('');
+  const o=opps(), pos=o.filter(x=>x.net>0), amt=+$('amt').value||0;
+  let vol=0;
+  for(const c of C)for(const e of fd[c])vol+=e.sv||0;
+  $('stats').innerHTML=[['Opportunities',pos.length],['Best opportunity',o[0]?o[0].net.toFixed(2)+'%':'…'],['24h spot volume','$'+(vol/1000).toFixed(1)+'B'],['Average profit',pos.length?(pos.reduce((t,x)=>t+x.net,0)/pos.length).toFixed(2)+'%':'…']].map(([n,v])=>`<div><small>${n}</small><b>${v}</b></div>`).join('');
+  $('top').innerHTML='<tr><th>Coin</th><th>%</th><th>Buy on</th><th>Sell on</th><th>Buy</th><th>Sell</th><th>Profit</th><th></th></tr>'+o.slice(0,8).map(r=>`<tr><td data-coin="${r.c}"><b>${r.c}</b>${r.warn?' ⚠':''}</td><td class="${r.net<0?'down':'up'}">${r.net.toFixed(2)}%</td><td>${r.a}</td><td>${r.b}</td><td>${price(r.p)}</td><td>${price(r.s)}</td><td>$${(amt*r.net/100).toFixed(2)}</td><td><a class="trade" target="_blank" rel="noopener" href="https://${TRADE[r.a].replace('#',r.c)}">Trade</a></td></tr>`).join('');
+  $('watch').innerHTML=(fav.size?[...fav]:['BTC','ETH','SOL','XRP']).map(c=>{
+    const m=fd[c]?.[0], p=m&&(m.sa+m.sb)/2, o=bVol?.[c+'USDT']?.openPrice, ch=p&&o?(p/o-1)*100:null;
+    return `<button data-coin="${c}"><b>${c}</b><span>${p?price(p):'…'}</span><span class="${ch<0?'down':'up'}">${ch==null?'':ch.toFixed(2)+'%'}</span></button>`;
+  }).join('');
 }
 function deco(){
   $('list').dataset.tab=tab;
@@ -418,6 +441,69 @@ function draw(){
 }
 ['q','ex','amt','fee','min','vol','sort','hold','move','win','dir'].forEach(id=>$(id).addEventListener('input',render));
 $('pause').onclick=()=>{paused=!paused;$('pause').textContent=paused?'Resume':'Pause'};
+const TRADE={Binance:'www.binance.com/en/trade/#_USDT',Bybit:'www.bybit.com/trade/spot/#/USDT',OKX:'www.okx.com/trade-spot/#-USDT',Bitget:'www.bitget.com/spot/#USDT',MEXC:'www.mexc.com/exchange/#_USDT',Gate:'www.gate.io/trade/#_USDT',KuCoin:'www.kucoin.com/trade/#-USDT',BingX:'bingx.com/en/spot/#USDT',WhiteBIT:'whitebit.com/trade/#-USDT'};
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const keep=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+const off=new Set(load('off',[])), seen=new Set(), log=[];
+let cc='BTC', cr='24h', tz=load('tz','Asia/Karachi'), ac, timer, unread=0;
+Object.entries(load('cfg',{})).forEach(([k,v])=>{if($(k))$(k).value=v});
+const clock=()=>$('clock').textContent=new Date().toLocaleTimeString('en-US',tz?{timeZone:tz}:{});
+function toast(t){$('toast').textContent=t;$('toast').className='show';clearTimeout(timer);timer=setTimeout(()=>$('toast').className='',4000)}
+function beep(){if(!ac)return;const o=ac.createOscillator();o.connect(ac.destination);o.frequency.value=880;o.start();o.stop(ac.currentTime+.15)}
+function notify(){
+  const min=+$('alertAt').value||.5;
+  opps().filter(o=>o.net>=min&&!seen.has(o.c+o.a+o.b)).slice(0,3).forEach(o=>{
+    seen.add(o.c+o.a+o.b);
+    log.unshift(`${$('clock').textContent} · ${o.c} +${o.net.toFixed(2)}% · ${o.a} → ${o.b}${o.warn?' ⚠ check':''}`);
+    unread++;toast(log[0]);beep();
+  });
+  log.length=Math.min(log.length,20);
+  $('alerts').innerHTML=log.map(t=>`<p>${t}</p>`).join('')||'No alerts yet.';
+  $('badge').textContent=unread||'';
+}
+async function chart(){
+  const [iv,n]={'1h':['1m',60],'24h':['15m',96],'7d':['1h',168],'30d':['4h',180]}[cr], coin=cc;
+  document.querySelectorAll('[data-r]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.r===cr));
+  $('ctitle').textContent=coin+' / USDT';
+  try{
+    const k=await get(`https://api.binance.com/api/v3/klines?symbol=${coin}USDT&interval=${iv}&limit=${n}`);
+    const hi=Math.max(...k.map(c=>+c[2])), lo=Math.min(...k.map(c=>+c[3])), y=v=>10+(hi-v)/(hi-lo||1)*200, w=600/k.length;
+    $('chart').innerHTML=k.map((c,i)=>{const col=+c[4]>=+c[1]?'#2ee98a':'#ff5d6c', x=i*w+w/2;
+      return `<path d="M${x} ${y(c[2])}V${y(c[3])}" stroke="${col}"/><rect x="${x-w*.35}" width="${w*.7}" y="${y(Math.max(c[1],c[4]))}" height="${Math.max(1,Math.abs(y(c[1])-y(c[4])))}" fill="${col}"/>`}).join('');
+    const last=+k[k.length-1][4], ch=(last/k[0][1]-1)*100;
+    $('cprice').innerHTML=`${price(last)} <span class="${ch<0?'down':'up'}">${ch.toFixed(2)}%</span>`;
+    $('crange').textContent=`High ${price(hi)} · Low ${price(lo)}`;
+  }catch{$('chart').innerHTML='';$('cprice').textContent='No chart data';$('crange').textContent=''}
+}
+function view(v){
+  document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.view===v));
+  if(v==='alerts'){unread=0;$('badge').textContent=''}
+}
+document.addEventListener('click',e=>{
+  const d=e.target.closest('[data-view],[data-coin],[data-r]')?.dataset;
+  if(!d)return;
+  if(d.view)return view(d.view);
+  if(d.coin){cc=d.coin;view('dash');$('ctitle').scrollIntoView()}else cr=d.r;
+  chart();
+});
+cex.forEach(x=>$('checks').insertAdjacentHTML('beforeend',`<label><input type="checkbox" value="${x}" ${off.has(x)?'':'checked'}> ${x}</label>`));
+$('checks').onchange=e=>{
+  const x=e.target.value;
+  e.target.checked?off.delete(x):off.add(x);
+  for(const k in hist)if(k.startsWith(x+' '))delete hist[k];
+  keep('off',[...off]);refresh();
+};
+const theme=t=>{document.documentElement.dataset.theme=t;$('theme').textContent=t==='light'?'☀️':'🌙'};
+theme(load('theme','dark'));
+$('theme').onclick=()=>{const t=document.documentElement.dataset.theme==='light'?'dark':'light';theme(t);keep('theme',t)};
+$('tz').value=tz;
+$('tz').onchange=()=>{tz=$('tz').value;keep('tz',tz);clock()};
+$('sound').onclick=()=>{ac=ac?null:new AudioContext();$('sound').textContent=ac?'🔔 Sound on':'🔕 Sound off';beep()};
+$('scan').onclick=()=>{refresh();$('top').scrollIntoView({block:'center'})};
+$('savecfg').onclick=()=>{keep('cfg',Object.fromEntries(['amt','fee','min','vol','alertAt'].map(k=>[k,$(k).value])));toast('Settings saved')};
+clock();setInterval(clock,1000);
+chart();setInterval(()=>document.hidden||chart(),30000);
 setInterval(refresh,15000);
 render();
 refresh();
