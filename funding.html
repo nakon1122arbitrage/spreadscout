@@ -14,7 +14,7 @@ table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:.8rem}td,
 <div class="grid" id="stats"></div>
 <div class="grid"><input id="q" placeholder="Search or add coin"><select id="ex"><option value="">All exchanges</option></select></div>
 <p id="status">Loading funding rates…</p>
-<div class="card"><h2>🏆 Top funding opportunities</h2><table id="opps"></table><small>Long the low rate, short the high rate. Tap a coin for details.</small></div>
+<div class="card"><h2>🏆 Top funding opportunities</h2><table id="opps"></table><button id="more">Show 50 more</button><small>Long the low rate, short the high rate. Tap a coin for details.</small></div>
 <div class="card" id="detail"><h2>🔁 Compare one coin</h2><select id="coin"></select><table id="diff"></table></div>
 <div class="card"><h2>🧮 Profit calculator</h2><div class="grid"><label>Size per side ($)<input id="size" type="number" value="1000"></label><label>Hold (hours)<input id="hours" type="number" value="24"></label><label>Fee per trade (%)<input id="fee" type="number" value="0.05" step="0.01"></label></div><div id="calc"></div></div>
 <div class="card"><h2>📈 Funding history</h2><select id="range"><option value="1">Last 24 hours</option><option value="7" selected>Last 7 days</option><option value="30">Last 30 days</option></select><svg id="chart" viewBox="0 0 600 220"></svg><table id="hist"></table></div>
@@ -39,17 +39,37 @@ const by=(l,k)=>Object.fromEntries(l.map(o=>[o[k],o]));
 const C=[...new Set(['BTC','ETH','SOL','XRP','DOGE','BNB','ADA','AVAX','LINK','LTC','DOT','TON','TRX','SUI','APT','ARB','OP','NEAR','WLD','HYPE',...load('fcoins',[])])];
 const boundary=h=>Math.ceil(Date.now()/(h*36e5))*h*36e5;
 const row=(c,r,h,next,px)=>({c,r:+r,h:+h||8,next:+next||boundary(+h||8),px:+px});
-const each=f=>C.flatMap(c=>{try{const x=f(c);return x&&isFinite(x.r)&&x.px>0?[x]:[]}catch{return[]}});
 let cache={};
+const clean=k=>String(k||'').toUpperCase();
+// keys: every symbol on the venue; coin(key) gives the coin name or null
+const all_=(x,keys,coin,f)=>keys.flatMap(k=>{try{const c=clean(coin(k));if(!/^[A-Z0-9]{1,15}$/.test(c))return[];const r=f(k,c);if(!r||!isFinite(r.r)||!(r.px>0))return[];if(!C.includes(c))C.push(c);return[r]}catch{return[]}});
+const end=sfx=>k=>k.endsWith(sfx)?k.slice(0,-sfx.length):null;
+const xbt=c=>c==='XBT'?'BTC':c;
+const obj=(l,k)=>{const o=by(l,k);return[o,Object.keys(o)]};
+const binanceLike=async(x,u,cb)=>{cache[cb]||=by(await get(u+'fundingInfo'),'symbol');const [P,K]=obj(await get(u+'premiumIndex'),'symbol');return all_(x,K,end('USDT'),(k,c)=>{const p=P[k];return row(c,p.lastFundingRate,p.fundingIntervalHours||cache[cb][k]?.fundingIntervalHours,p.nextFundingTime,p.markPrice)})};
+const lighter=base=>async()=>{const [d,f]=await Promise.all([get(base+'orderBookDetails'),get(base+'funding-rates')]);const R=by(f.funding_rates.filter(x=>x.exchange==='lighter'),'symbol'),[M,K]=obj(d.order_book_details,'symbol');return all_('',K,k=>k,(k,c)=>row(c,R[k]?.rate,8,0,M[k].mark_price||M[k].last_trade_price))};
+const hlDex=async dex=>{const [m,x]=await hl(dex?{type:'metaAndAssetCtxs',dex}:{type:'metaAndAssetCtxs'}),M=Object.fromEntries(m.universe.map((u,i)=>[u.name,x[i]]));return all_('',Object.keys(M),k=>k.replace('xyz:',''),(k,c)=>row(c,M[k].funding,1,0,M[k].markPx))};
 const SRC={
-  async Binance(){const u='https://fapi.binance.com/fapi/v1/';cache.b||=by(await get(u+'fundingInfo'),'symbol');const P=by(await get(u+'premiumIndex'),'symbol');return each(c=>{const p=P[c+'USDT'];return row(c,p.lastFundingRate,cache.b[c+'USDT']?.fundingIntervalHours,p.nextFundingTime,p.markPrice)})},
-  async Bybit(){const T=by((await get('https://api.bybit.com/v5/market/tickers?category=linear')).result.list,'symbol');return each(c=>{const p=T[c+'USDT'];return row(c,p.fundingRate,p.fundingIntervalHour,p.nextFundingTime,p.markPrice)})},
-  async OKX(){const m=await get('https://www.okx.com/api/v5/market/tickers?instType=SWAP'),P=by(m.data,'instId');const l=await Promise.all(C.map(async c=>{try{const d=(await get(`https://www.okx.com/api/v5/public/funding-rate?instId=${c}-USDT-SWAP`)).data[0];return row(c,d.fundingRate,(d.nextFundingTime-d.fundingTime)/36e5,d.fundingTime,P[c+'-USDT-SWAP'].last)}catch{return null}}));return l.filter(Boolean)},
-  async Bitget(){const u='https://api.bitget.com/api/v2/mix/market/',q='?productType=USDT-FUTURES';cache.g||=by((await get(u+'contracts'+q)).data,'symbol');const T=by((await get(u+'tickers'+q)).data,'symbol');return each(c=>{const p=T[c+'USDT'];return row(c,p.fundingRate,cache.g[c+'USDT']?.fundInterval,0,p.lastPr)})},
-  async Gate(){const u='https://api.gateio.ws/api/v4/futures/usdt/';const K=by(await get(u+'contracts'),'name');return each(c=>{const p=K[c+'_USDT'];return row(c,p.funding_rate,p.funding_interval/3600,p.funding_next_apply*1000,p.mark_price)})},
-  async KuCoin(){const K=by((await get('https://api-futures.kucoin.com/api/v1/contracts/active')).data,'symbol');return each(c=>{const p=K[(c==='BTC'?'XBT':c)+'USDTM'];return row(c,p.fundingFeeRate,p.fundingRateGranularity/36e5,0,p.markPrice)})},
-  async MEXC(){const u='https://contract.mexc.com/api/v1/contract/',T=by((await get(u+'ticker')).data,'symbol');if(!cache.m){const h={};await Promise.all(C.map(async c=>{try{h[c]=(await get(u+'funding_rate/'+c+'_USDT')).data.collectCycle}catch{}}));cache.m=h}return each(c=>{const p=T[c+'_USDT'];return cache.m[c]&&row(c,p.fundingRate,cache.m[c],0,p.lastPrice)})},
-  async Hyperliquid(){const [m,x]=await hl({type:'metaAndAssetCtxs'}),M=Object.fromEntries(m.universe.map((u,i)=>[u.name,x[i]]));return each(c=>row(c,M[c].funding,1,0,M[c].markPx))}
+  Binance:()=>binanceLike('Binance','https://fapi.binance.com/fapi/v1/','b'),
+  async Bybit(){const [T,K]=obj((await get('https://api.bybit.com/v5/market/tickers?category=linear')).result.list,'symbol');return all_('',K,end('USDT'),(k,c)=>{const p=T[k];return p.fundingRate!==''&&row(c,p.fundingRate,p.fundingIntervalHour,p.nextFundingTime,p.markPrice)})},
+  async OKX(){const u='https://www.okx.com/api/v5/';const [P]=obj((await get(u+'market/tickers?instType=SWAP')).data,'instId');const [F,K]=obj((await get(u+'public/funding-rate?instId=ANY')).data,'instId');return all_('',K,end('-USDT-SWAP'),(k,c)=>{const d=F[k];return row(c,d.fundingRate,(d.nextFundingTime-d.fundingTime)/36e5,d.fundingTime,P[k].last)})},
+  async Bitget(){const u='https://api.bitget.com/api/v2/mix/market/',q='?productType=USDT-FUTURES';cache.g||=by((await get(u+'contracts'+q)).data,'symbol');const [T,K]=obj((await get(u+'tickers'+q)).data,'symbol');return all_('',K,end('USDT'),(k,c)=>row(c,T[k].fundingRate,cache.g[k]?.fundInterval,0,T[k].lastPr))},
+  async Gate(){const [G,K]=obj(await get('https://api.gateio.ws/api/v4/futures/usdt/contracts'),'name');return all_('',K,end('_USDT'),(k,c)=>{const p=G[k];return row(c,p.funding_rate,p.funding_interval/3600,p.funding_next_apply*1000,p.mark_price)})},
+  async KuCoin(){const [G,K]=obj((await get('https://api-futures.kucoin.com/api/v1/contracts/active')).data,'symbol');return all_('',K,k=>xbt(end('USDTM')(k)),(k,c)=>{const p=G[k];return row(c,p.fundingFeeRate,p.fundingRateGranularity/36e5,0,p.markPrice)})},
+  async MEXC(){const u='https://contract.mexc.com/api/v1/contract/';const [T]=obj((await get(u+'ticker')).data,'symbol');const [F,K]=obj((await get(u+'funding_rate')).data,'symbol');return all_('',K,end('_USDT'),(k,c)=>row(c,F[k].fundingRate,F[k].collectCycle,F[k].nextSettleTime,T[k].lastPrice))},
+  async BingX(){const [P,K]=obj((await get('https://open-api.bingx.com/openApi/swap/v2/quote/premiumIndex')).data,'symbol');return all_('',K,end('-USDT'),(k,c)=>{const p=P[k];return row(c,p.lastFundingRate,p.fundingIntervalHours,p.nextFundingTime,p.markPrice)})},
+  async HTX(){const u='https://api.hbdm.com/';const [f,r]=await Promise.all([get(u+'linear-swap-ex/market/detail/batch_merged?business_type=swap'),get(u+'linear-swap-api/v1/swap_batch_funding_rate')]);const F=by(f.ticks,'contract_code'),[R,K]=obj(r.data,'contract_code');return all_('',K,end('-USDT'),(k,c)=>row(c,R[k].funding_rate,8,R[k].funding_time,F[k].close))},
+  async 'Phemex≈'(){const [P,K]=obj((await get('https://api.phemex.com/md/v3/ticker/24hr/all')).result,'symbol');return all_('',K,end('USDT'),(k,c)=>row(c,P[k].fundingRateRr,8,0,P[k].lastRp))},
+  Aster:()=>binanceLike('Aster','https://fapi.asterdex.com/fapi/v1/','a'),
+  Hyperliquid:()=>hlDex(),
+  'trade.xyz':()=>hlDex('xyz'),
+  'Lighter≈':lighter('https://mainnet.zklighter.elliot.ai/api/v1/'),
+  async 'Backpack≈'(){const [P,K]=obj(await get('https://api.backpack.exchange/api/v1/markPrices'),'symbol');return all_('',K,end('_USDC_PERP'),(k,c)=>row(c,P[k].fundingRate,1,0,P[k].markPrice))},
+  async 'Orderly≈'(){const [P,K]=obj((await get('https://api-evm.orderly.org/v1/public/futures')).data.rows,'symbol');return all_('',K,k=>k.split('_')[1],(k,c)=>row(c,P[k].est_funding_rate,8,0,P[k].mark_price))},
+  async 'Pacifica≈'(){const [P,K]=obj((await get('https://api.pacifica.fi/api/v1/info/prices')).data,'symbol');return all_('',K,k=>k,(k,c)=>row(c,P[k].funding,1,0,P[k].mid))},
+  async 'dYdX≈'(){const P=(await get('https://indexer.dydx.trade/v4/perpetualMarkets')).markets;return all_('',Object.keys(P),end('-USD'),(k,c)=>row(c,P[k].nextFundingRate,1,0,P[k].oraclePrice))},
+  async Paradex(){const [P,K]=obj((await get('https://api.prod.paradex.trade/v1/markets/summary?market=ALL')).results,'symbol');return all_('',K,end('-USD-PERP'),(k,c)=>row(c,P[k].funding_rate,8,0,P[k].mark_price))},
+  async Extended(){const [P,K]=obj((await get('https://api.starknet.extended.exchange/api/v1/info/markets')).data,'name');return all_('',K,end('-USD'),(k,c)=>{const a=P[k].marketStats;return row(c,a.fundingRate,1,0,a.markPrice||a.askPrice)})}
 };
 const HIST={
   Binance:(c,s)=>get(`https://fapi.binance.com/fapi/v1/fundingRate?symbol=${c}USDT&startTime=${s}&limit=1000`).then(l=>l.map(p=>[+p.fundingTime,+p.fundingRate])),
@@ -59,15 +79,20 @@ const HIST={
   Hyperliquid:(c,s)=>hl({type:'fundingHistory',coin:c,startTime:Math.max(s,Date.now()-499*36e5)}).then(l=>l.map(p=>[+p.time,+p.fundingRate]))
 };
 const LINK={Binance:'www.binance.com/en/futures/#USDT',Bybit:'www.bybit.com/trade/usdt/#USDT',OKX:'www.okx.com/trade-swap/#-usdt-swap',Bitget:'www.bitget.com/futures/usdt/#USDT',Gate:'www.gate.io/futures/USDT/#_USDT',KuCoin:'www.kucoin.com/trade/futures/#USDTM',MEXC:'www.mexc.com/futures/#_USDT',Hyperliquid:'app.hyperliquid.xyz/trade/#'};
+Object.assign(LINK,{BingX:'bingx.com/en/perpetual/#-USDT',HTX:'www.htx.com/futures/linear_swap/exchange#contract_code=#-USDT',Aster:'www.asterdex.com','Phemex≈':'phemex.com','trade.xyz':'trade.xyz','Lighter≈':'app.lighter.xyz','Backpack≈':'backpack.exchange','Orderly≈':'orderly.network','Pacifica≈':'app.pacifica.fi','dYdX≈':'dydx.trade',Paradex:'app.paradex.trade',Extended:'app.extended.exchange'});
 const COL={Binance:'#f3ba2f',Bybit:'#3aa0ff',OKX:'#eef5ff',Gate:'#c77dff',Hyperliquid:'#22e27a'};
-let data={}, busy=false, ac, coin='BTC';
+let shown=50, data={}, busy=false, ac, coin='BTC';
 const names=Object.keys(SRC);
 names.forEach(x=>$('ex').add(new Option(x)));
 const pc=v=>`<span class="${v<0?'down':'up'}">${v>0?'+':''}${v.toFixed(4)}%</span>`;
 const left=t=>{const s=Math.max(0,Math.floor((t-Date.now())/1000));return[s/3600,s%3600/60,s%60].map(v=>String(Math.floor(v)).padStart(2,'0')).join(':')};
 const go=(x,c,t)=>`<a target="_blank" rel="noopener" href="https://${LINK[x].replace('#',c)}">${t}↗</a>`;
-const list=c=>names.flatMap(x=>(data[x]||[]).filter(p=>p.c===c).map(p=>({...p,x})));
-const alerted=new Set(), log=[];
+let M={};
+const index=()=>{M={};for(const x of names)for(const p of data[x]||[])(M[p.c]||=[]).push({...p,x})};
+const list=c=>M[c]||[];
+// drop prices far from the middle one: usually a different coin with the same name
+const sane=l=>{const m=l.map(p=>p.px).sort((a,b)=>a-b)[l.length>>1];return l.filter(p=>Math.abs(p.px/m-1)<.2)};
+const alerted=new Set(), log=[];let beeped=0;
 function alerts(){
   const th=Math.abs(+$('th').value)||.05;
   for(const x in data)for(const p of data[x]){
@@ -77,28 +102,32 @@ function alerts(){
     alerted.add(k);
     log.unshift(`${$('clock').textContent} · ${p.c} on ${x}: ${pc(v)}`);
     $('toast').innerHTML='🔔 '+log[0];$('toast').style.display='block';setTimeout(()=>$('toast').style.display='none',4000);
-    if(ac){const o=ac.createOscillator();o.connect(ac.destination);o.start();o.stop(ac.currentTime+.15)}
+    if(ac&&Date.now()-beeped>2000){beeped=Date.now();const o=ac.createOscillator();o.connect(ac.destination);o.start();o.stop(ac.currentTime+.15)}
   }
   log.length=Math.min(log.length,20);
   if(log.length)$('alerts').innerHTML=log.join('<br>');
 }
 function render(){
+  index();
   const q=$('q').value.trim().toUpperCase(), ex=$('ex').value, coins=C.filter(c=>c.includes(q));
   const all=names.flatMap(x=>(data[x]||[]).map(p=>({...p,x}))).filter(p=>(!ex||p.x===ex)&&p.c.includes(q)).sort((a,b)=>r8(b)-r8(a));
   const card=(n,p,v)=>`<div class="card"><small>${n}</small><span class="big">${v}</span><small>${p}</small></div>`;
   const hi=all[0], lo=all[all.length-1], nx=all.length&&all.reduce((a,b)=>b.next<a.next?b:a);
   $('stats').innerHTML=hi?card('Top funding rate',hi.c+' · '+hi.x,pc(r8(hi)))+card('Lowest funding rate',lo.c+' · '+lo.x,pc(r8(lo)))+card('Average rate',all.length+' markets',pc(all.reduce((t,p)=>t+r8(p),0)/all.length))+card('Next funding',nx.c+' · '+nx.x,`<span data-n="${nx.next}">${left(nx.next)}</span>`):'';
-  const opps=coins.map(c=>{const l=list(c),b=best(l);return b&&(!ex||b.lo.x===ex||b.hi.x===ex)&&{c,...b}}).filter(Boolean).sort((a,b)=>b.spread-a.spread).slice(0,10);
+  const opps=coins.map(c=>{const l=sane(list(c)),b=best(l);return b&&(!ex||b.lo.x===ex||b.hi.x===ex)&&{c,...b}}).filter(Boolean).sort((a,b)=>b.spread-a.spread);
+  const total=opps.length;opps.splice(shown);
+  $('more').textContent=total>shown?`Show 50 more (${total-shown} left)`:`All ${total} shown`;
   $('opps').innerHTML='<tr><th>Coin</th><th>Spread</th><th>Long (low)</th><th>Short (high)</th><th>Price gap</th><th>Trade</th></tr>'+opps.map(o=>{const g=(o.hi.px/o.lo.px-1)*100;return`<tr><td data-c="${o.c}"><b>${o.c}</b></td><td class="up">${o.spread.toFixed(4)}%</td><td>${o.lo.x}<br>${pc(r8(o.lo))}</td><td>${o.hi.x}<br>${pc(r8(o.hi))}</td><td>${g.toFixed(2)}%${Math.abs(g)>.5?' ⚠':''}</td><td>${go(o.lo.x,o.c,'Long')}<br>${go(o.hi.x,o.c,'Short')}</td></tr>`}).join('');
   const l=list(coin).sort((a,b)=>r8(a)-r8(b));
   $('diff').innerHTML='<tr><th>Exchange</th><th>Rate</th><th>Difference from lowest</th><th>Next</th></tr>'+l.map(p=>`<tr><td>${p.x}</td><td>${pc(r8(p))}</td><td>${(r8(p)-r8(l[0])).toFixed(4)}%</td><td data-n="${p.next}">${left(p.next)}</td></tr>`).join('');
-  const b=best(l), size=+$('size').value||0;
+  const b=best(sane(l)), size=+$('size').value||0;
   if(b){const gain=size*b.spread/100*(+$('hours').value||0)/8, fees=size*4*(+$('fee').value||0)/100;
     $('calc').innerHTML=`${coin}: long ${b.lo.x}, short ${b.hi.x}<br>Funding: $${gain.toFixed(2)} · Fees: $${fees.toFixed(2)}<span class="big ${gain<fees?'down':'up'}">Estimated net: $${(gain-fees).toFixed(2)}</span><small>Assumes rates stay the same. Price gap and slippage not included.</small>`}
   else $('calc').textContent='Need this coin on two exchanges.';
-  $('rates').innerHTML='<tr><th>#</th><th>Coin</th><th>Exchange</th><th>Rate</th><th>Next funding</th></tr>'+all.slice(0,30).map((p,i)=>`<tr><td>${i+1}</td><td data-c="${p.c}"><b>${p.c}</b></td><td>${p.x}</td><td>${pc(r8(p))}</td><td data-n="${p.next}">${left(p.next)}</td></tr>`).join('');
+  $('rates').innerHTML='<tr><th>#</th><th>Coin</th><th>Exchange</th><th>Rate</th><th>Next funding</th></tr>'+all.slice(0,shown*2).map((p,i)=>`<tr><td>${i+1}</td><td data-c="${p.c}"><b>${p.c}</b></td><td>${p.x}</td><td>${pc(r8(p))}</td><td data-n="${p.next}">${left(p.next)}</td></tr>`).join('');
   const cols=names.filter(x=>data[x]?.length&&(!ex||x===ex));
-  $('heat').innerHTML='<tr><th>Coin</th>'+cols.map(x=>`<th>${x}</th>`).join('')+'</tr>'+coins.map(c=>`<tr><td data-c="${c}"><b>${c}</b></td>${cols.map(x=>{const p=data[x].find(p=>p.c===c);if(!p)return'<td>—</td>';const v=r8(p);return`<td style="background:rgba(${v<0?'255,93,108':'34,226,122'},${Math.min(.75,.15+Math.abs(v)*10)})">${v.toFixed(3)}</td>`}).join('')}</tr>`).join('');
+  const hc=q?coins.slice(0,40):opps.slice(0,50).map(o=>o.c).concat('BTC','ETH','SOL');
+  $('heat').innerHTML='<tr><th>Coin</th>'+cols.map(x=>`<th>${x}</th>`).join('')+'</tr>'+hc.map(c=>`<tr><td data-c="${c}"><b>${c}</b></td>${cols.map(x=>{const p=list(c).find(p=>p.x===x);if(!p)return'<td>—</td>';const v=r8(p);return`<td style="background:rgba(${v<0?'255,93,108':'34,226,122'},${Math.min(.75,.15+Math.abs(v)*10)})">${v.toFixed(3)}</td>`}).join('')}</tr>`).join('');
 }
 async function history(){
   const c=coin, days=+$('range').value, since=Date.now()-days*864e5;
@@ -115,16 +144,17 @@ async function refresh(){
   const bad=[];
   res.forEach((r,i)=>{if(r.status==='fulfilled'&&r.value.length)data[names[i]]=r.value;else{delete data[names[i]];bad.push(names[i])}});
   $('status').textContent=`${names.length-bad.length} exchanges live.`+(bad.length?' Not connected: '+bad.join(', '):'');
-  busy=false;render();alerts();
+  busy=false;$('status').textContent+=` ${C.length} coins.`;fill();render();alerts();
 }
 function pick(c){coin=c;$('coin').value=c;render();history()}
 const fill=()=>{$('coin').innerHTML=C.map(c=>`<option>${c}</option>`).join('');$('coin').value=coin};
 fill();
 document.addEventListener('click',e=>{const c=e.target.closest('[data-c]')?.dataset.c;if(c){pick(c);$('detail').scrollIntoView()}});
+$('more').onclick=()=>{shown+=50;render()};
 $('coin').onchange=()=>pick($('coin').value);
 $('range').onchange=history;
 ['q','ex','size','hours','fee'].forEach(i=>$(i).oninput=render);
-$('q').onchange=()=>{const c=$('q').value.trim().toUpperCase();if(/^[A-Z0-9]{2,15}$/.test(c)&&!C.includes(c)){C.push(c);keep('fcoins',load('fcoins',[]).concat(c));cache.m=null;fill();refresh()}};
+$('q').onchange=()=>{const c=$('q').value.trim().toUpperCase();if(/^[A-Z0-9]{2,15}$/.test(c)&&!C.includes(c)){C.push(c);keep('fcoins',load('fcoins',[]).concat(c));fill();refresh()}};
 $('th').value=load('fth',.05);
 $('th').onchange=()=>{keep('fth',+$('th').value);alerted.clear();alerts()};
 $('sound').onclick=()=>{ac=ac?null:new AudioContext();$('sound').textContent=ac?'🔔 Sound on':'🔕 Sound off'};

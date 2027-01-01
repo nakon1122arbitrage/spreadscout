@@ -295,6 +295,7 @@ const sources={
 async function refresh(){
   if(paused||busy||document.hidden)return;
   busy=true;
+  loadNets();
   const res=await Promise.allSettled(cex.map(x=>off.has(x)?Promise.resolve([]):sources[x]()));
   const ok=[], bad=[], got={};
   res.forEach((r,i)=>{
@@ -360,9 +361,36 @@ function cexTab(q,ex){
     ${wallet(c,p.x)}</li>`).join('')||'<li>No data from this exchange yet.</li>';
 }
 const openText=(ok,n)=>ok===undefined?`${n} unknown`:`<span class="${ok?'up':'down'}">${n} ${ok?'open':'closed'}</span>`;
+let htxN, xtN, netAt=0;
+async function loadNets(){
+  if(Date.now()-netAt<3e5)return;
+  netAt=Date.now();
+  await Promise.all([
+    get('https://api.huobi.pro/v2/reference/currencies').then(d=>htxN=Object.fromEntries(d.data.map(o=>[o.currency.toUpperCase(),o.chains]))).catch(()=>{}),
+    get('https://sapi.xt.com/v4/public/wallet/support/currency').then(d=>xtN=Object.fromEntries(d.result.map(o=>[o.currency.toUpperCase(),o.supportChains]))).catch(()=>{})
+  ]);
+}
+// [network name, deposit open, withdraw open]
+function nets(c,x){
+  const m=(l,f)=>l&&l.length?l.map(f):undefined;
+  if(x==='Gate')return m(gtC?.[c]?.chains,n=>[n.name,!n.deposit_disabled,!n.withdraw_disabled]);
+  if(x==='KuCoin')return m(kuC?.[c]?.chains,n=>[n.chainName,n.isDepositEnabled,n.isWithdrawEnabled]);
+  if(x==='Bitget')return m(gCoins?.[c]?.chains,n=>[n.chain,n.rechargeable==='true',n.withdrawable==='true']);
+  if(x==='HTX')return m(htxN?.[c],n=>[n.displayName||n.chain,n.depositStatus==='allowed',n.withdrawStatus==='allowed']);
+  if(x==='XT'||x==='XT.com')return m(xtN?.[c],n=>[n.chain,n.depositEnabled,n.withdrawEnabled]);
+  if(x==='WhiteBIT'){
+    const k=wbC?.[c]?.networks, d=k?.deposits||[], w=k?.withdraws||[];
+    return m([...new Set([...d,...w])],n=>[n,d.includes(n),w.includes(n)]);
+  }
+}
+const safe=t=>String(t).replace(/[&<>"]/g,ch=>'&#'+ch.charCodeAt(0)+';');
 function wallet(c,x){
+  const head=t=>`<div class="row"><small>${x}</small><small>${t}</small></div>`;
+  if(isDex(x))return head('DEX: uses your wallet');
+  const l=nets(c,x);
+  if(l)return head('Networks')+l.map(([n,d,w])=>`<div class="row"><small>• ${safe(n)}</small><small>${openText(!!d,'Deposit')} · ${openText(!!w,'Withdraw')}</small></div>`).join('');
   const p=fd[c].find(e=>e.x===x);
-  return `<div class="row"><small>${x}</small><small>${isDex(x)?'DEX: uses your wallet':p?openText(p.dep,'Deposit')+' · '+openText(p.wd,'Withdraw'):'not connected'}</small></div>`;
+  return head(p&&(p.dep!==undefined||p.wd!==undefined)?openText(p.dep,'Deposit')+' · '+openText(p.wd,'Withdraw'):`Not public here. Check in the ${x} app`);
 }
 function blocked(r){
   const a=fd[r.c].find(e=>e.x===r.a), b=fd[r.c].find(e=>e.x===r.b);
@@ -370,8 +398,8 @@ function blocked(r){
 }
 function closed(c){
   return [['dep','Deposit'],['wd','Withdraw']].map(([k,n])=>{
-    const l=fd[c].filter(e=>!e[k]).map(e=>e.x);
-    return `<div><small class="${l.length?'down':'up'}">${n} ${l.length?'closed on '+l.join(', '):'open on all CEXs'}</small></div>`;
+    const l=fd[c].filter(e=>e[k]===false).map(e=>e.x), u=fd[c].filter(e=>e[k]===undefined).map(e=>e.x);
+    return `<div><small class="${l.length?'down':'up'}">${n} ${l.length?'closed on '+l.join(', '):'not reported closed'}${u.length?'. Unknown: '+u.join(', '):''}</small></div>`;
   }).join('');
 }
 const dur=ms=>`${Math.floor(ms/36e5)}h ${Math.floor(ms/6e4)%60}m`;
