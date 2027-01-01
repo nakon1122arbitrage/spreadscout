@@ -565,25 +565,36 @@ $('badd').onclick=()=>{
 };
 $('more').onclick=()=>{$('more').textContent=$('list').classList.toggle('all')?'Show fewer':'Show more results'};
 showBanned();
-const born=load('born',{}), GAP=180000;
+const born=load('born',{});
 function mark(k){
-  const n=Date.now(), v=born[k];
-  if(!v||n-v[1]>GAP)born[k]=[n,n];else v[1]=n;
+  const n=Date.now();
+  if(!born[k])born[k]=[n,n];else born[k][1]=n;
   return born[k][0];
 }
 function age(t){const s=Math.max(0,Math.floor((Date.now()-t)/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60);return (h?h+'h ':'')+(h||m?m+'m ':'')+s%60+'s'}
-const when=t=>new Date(t).toLocaleTimeString('en-GB',tz?{timeZone:tz}:{});
+const when=t=>new Date(t).toLocaleString('en-US',{timeZone:'Asia/Karachi',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit',hour12:true})+' PKT';
+// a timer is removed only when fresh data shows the signal has gone
 function stamp(){
-  const f=(+$('fee').value||0)/100, min=Math.max(0,+$('min').value||0);
-  for(const r of rows)if(((1+r.g/100)*(1-f)/(1+f)-1)*100>min)mark(r.t+'|'+r.c+'|'+r.a+'|'+r.b);
-  const need=Math.max(.5,+$('move').value||0), n=+$('win').value||20;
-  for(const k in hist){
-    const a=hist[k].slice(-n-1), ch=(a[a.length-1]/a[0]-1)*100, [x,c]=k.split(' ');
-    if(Math.abs(ch)>=need)mark('5|'+x+'|'+c+'|'+(ch<0?'d':'p'));
+  const f=(+$('fee').value||0)/100, min=+$('min').value||0, live=new Set();
+  for(const r of rows){
+    const net=((1+r.g/100)*(1-f)/(1+f)-1)*100, k=r.t+'|'+r.c+'|'+r.a+'|'+r.b;
+    if(net>=min){live.add(k);if(net>0)mark(k)}
   }
-  for(const k in born)if(Date.now()-born[k][1]>GAP)delete born[k];
+  const need=Math.max(.5,+$('move').value||0), n=+$('win').value||20;
+  for(const h in hist){
+    const a=hist[h].slice(-n-1), ch=(a[a.length-1]/a[0]-1)*100, [x,c]=h.split(' ');
+    if(Math.abs(ch)>=need){const k='5|'+x+'|'+c+'|'+(ch<0?'d':'p');live.add(k);mark(k)}
+  }
+  for(const k in born){
+    const [t,p,q,r]=k.split('|');
+    let gone=Date.now()-born[k][1]>6048e5;
+    if(t<'3'){const l=fd[p];if(!live.has(k)&&l&&l.some(e=>e.x===q)&&l.some(e=>e.x===r))gone=true}
+    else if(t==='5'){if(!live.has(k)&&hist[p+' '+q]?.length>n)gone=true}
+    if(gone)delete born[k];
+  }
   keep('born',born);
 }
+document.addEventListener('visibilitychange',()=>keep('born',born));
 setInterval(()=>document.querySelectorAll('[data-since]').forEach(e=>e.textContent=age(+e.dataset.since)),1000);
 function setMode(m){
   mode=TABS[m]?m:'cex';

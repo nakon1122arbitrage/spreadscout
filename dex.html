@@ -83,7 +83,7 @@ async function load(){
       const bids=n(o.bids).sort((a,b)=>b[0]-a[0]), asks=n(o.asks).sort((a,b)=>a[0]-b[0]);
       if(bids.length&&asks.length)books[x]={bids,asks};
     }catch{}}));
-    if(q===query){data={sym,pools,books,wallets,byAddr};$('status').textContent=`${sym}: ${pools.length} pools, ${Object.keys(books).length} exchanges · ${new Date().toLocaleTimeString('en-GB',{timeZone:'Asia/Karachi'})} PKT`;render()}
+    if(q===query){data={sym,pools,books,wallets,byAddr};$('status').textContent=`${sym}: ${pools.length} pools, ${Object.keys(books).length} exchanges · ${new Date().toLocaleTimeString('en-US',{timeZone:'Asia/Karachi'})} PKT`;render()}
   }catch(e){if(q===query){data=null;render();$('status').textContent=e.message.length>4?e.message:'Data source unavailable.'}}
   busy=false;
   if(q!==query)load();
