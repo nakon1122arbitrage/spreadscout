@@ -1,0 +1,133 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>SpreadScout — Order Books and Calculator</title>
+<style>
+:root{--bg:#07111f;--card:#0d1b2e;--text:#eef5ff;--dim:#8ea3bf;--line:#1d3452;--acc:#22e27a;--down:#ff5d6c;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,sans-serif;padding:env(safe-area-inset-top,0) 12px env(safe-area-inset-bottom,0)}
+main{max-width:800px;margin:auto;padding:12px 0}a{color:var(--acc)}h1{font-size:1.25rem;margin:8px 0}h2{font-size:1rem;margin:0 0 6px}small,label{color:var(--dim)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+input,select{width:100%;font:inherit;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin:8px 0;overflow-x:auto}
+.row{display:flex;justify-content:space-between;gap:8px}.up{color:var(--acc)}.down{color:var(--down)}svg{width:100%}
+table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:.8rem}td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}
+</style></head><body><main>
+<a href="./">← Back to scanner</a><h1>📚 Order Books and Profit Calculator</h1>
+<div class="grid">
+<label>Coin<input id="coin" value="BTC"></label><label>Pair<select id="pair"><option>USDT</option><option>USDC</option></select></label>
+<label>Buy on<select id="a"></select></label><label>Sell on<select id="b"></select></label>
+<label>Trade amount ($)<input id="amt" type="number" value="100"></label><label>Withdrawal/network fee ($)<input id="wf" type="number" value="1"></label>
+<label>Buy fee (%)<input id="fa" type="number" value="0.1" step="0.01"></label><label>Sell fee (%)<input id="fb" type="number" value="0.1" step="0.01"></label>
+</div>
+<p id="status">Loading order books…</p>
+<div class="card" id="calc"></div>
+<div class="card"><h2>🏆 Best routes for your amount</h2><table id="routes"></table><small>Tap a route to view it.</small></div>
+<div class="card"><h2>🔁 Exchange comparison</h2><table id="compare"></table></div>
+<div id="books"></div>
+</main><script>
+//logic
+function buyWith(asks,usd){let qty=0,spent=0;for(const [p,s] of asks){const t=Math.min(s,(usd-spent)/p);qty+=t;spent+=t*p;if(usd-spent<=usd*1e-9)return{qty,avg:spent/qty}}return null}
+function sellQty(bids,qty){let left=qty,usd=0;for(const [p,s] of bids){const t=Math.min(s,left);usd+=t*p;left-=t;if(left<=qty*1e-9)return{usd,avg:usd/qty}}return null}
+function calc(A,B,usd,fa,fb,wf){
+  if(!(usd>0))return null;
+  const buy=buyWith(A.asks,usd); if(!buy)return null;
+  const raw=sellQty(B.bids,buy.qty), sell=raw&&sellQty(B.bids,buy.qty*(1-fa)); if(!sell)return null;
+  const gross=(B.bids[0][0]/A.asks[0][0]-1)*usd, sellFee=sell.usd*fb, net=sell.usd-sellFee-usd-wf;
+  return{buy:buy.avg,sell:sell.avg,gross,slip:gross-(raw.usd-usd),buyFee:raw.usd-sell.usd,sellFee,wf,net,roi:net/usd*100};
+}
+//end
+const $=id=>document.getElementById(id);
+const proxy=(()=>{try{return localStorage.getItem('proxy')||''}catch{return''}})();
+const get=async u=>{
+  const f=async x=>{const r=await fetch(x,{signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error(r.status);return r.json()};
+  try{return await f(u)}catch(e){if(!proxy)throw e;return f(proxy+'?url='+encodeURIComponent(u))}
+};
+const EX={
+  Binance:(c,q)=>get(`https://api.binance.com/api/v3/depth?symbol=${c}${q}&limit=500`),
+  Bybit:async(c,q)=>{const r=(await get(`https://api.bybit.com/v5/market/orderbook?category=spot&symbol=${c}${q}&limit=200`)).result;return{bids:r.b,asks:r.a}},
+  OKX:async(c,q)=>(await get(`https://www.okx.com/api/v5/market/books?instId=${c}-${q}&sz=400`)).data[0],
+  Bitget:async(c,q)=>(await get(`https://api.bitget.com/api/v2/spot/market/orderbook?symbol=${c}${q}&limit=150`)).data,
+  MEXC:(c,q)=>get(`https://api.mexc.com/api/v3/depth?symbol=${c}${q}&limit=500`),
+  Gate:(c,q)=>get(`https://api.gateio.ws/api/v4/spot/order_book?currency_pair=${c}_${q}&limit=200`),
+  KuCoin:async(c,q)=>(await get(`https://api.kucoin.com/api/v1/market/orderbook/level2_100?symbol=${c}-${q}`)).data
+};
+const WALLET={
+  Gate:async c=>{const d=await get(`https://api.gateio.ws/api/v4/spot/currencies/${c}`);return[!d.deposit_disabled,!d.withdraw_disabled]},
+  Bitget:async c=>{const h=(await get(`https://api.bitget.com/api/v2/spot/public/coins?coin=${c}`)).data[0].chains;return[h.some(x=>x.rechargeable==='true'),h.some(x=>x.withdrawable==='true')]},
+  KuCoin:async c=>{const h=(await get(`https://api.kucoin.com/api/v3/currencies/${c}`)).data.chains;return[h.some(x=>x.isDepositEnabled),h.some(x=>x.isWithdrawEnabled)]}
+};
+const names=Object.keys(EX);
+let books={}, wal={}, busy=false, picked=false, coin='BTC', pair='USDT';
+names.forEach(x=>{$('a').add(new Option(x));$('b').add(new Option(x))});$('b').value='Bybit';
+const money=v=>(v<0?'−$':'$')+Math.abs(v).toLocaleString('en-US',{maximumFractionDigits:Math.abs(v)<100?2:0});
+const px=v=>'$'+v.toLocaleString('en-US',{maximumSignificantDigits:7});
+const time=t=>new Date(t).toLocaleTimeString('en-GB',{timeZone:'Asia/Karachi'})+' PKT';
+const cls=v=>v<0?'down':'up';
+async function load(){
+  if(busy||document.hidden)return;
+  busy=true;
+  const c=coin,q=pair;
+  const res=await Promise.allSettled(names.map(async x=>{
+    const o=await EX[x](c,q), n=l=>l.map(r=>[+r[0],+r[1]]);
+    const bids=n(o.bids).sort((a,b)=>b[0]-a[0]), asks=n(o.asks).sort((a,b)=>a[0]-b[0]);
+    if(!bids.length||!asks.length)throw Error('empty');
+    return[x,{bids,asks,t:Date.now()}];
+  }));
+  await Promise.all(Object.keys(WALLET).map(async x=>{if(!wal[x+c])try{wal[x+c]=await WALLET[x](c)}catch{}}));
+  busy=false;
+  if(c!==coin||q!==pair)return load();
+  books=Object.fromEntries(res.filter(r=>r.status==='fulfilled').map(r=>r.value));
+  const bad=names.filter(x=>!books[x]);
+  $('status').textContent=`${c}/${q} · updates every 5s.`+(bad.length?` Unavailable: ${bad.join(', ')}.`:'');
+  render();
+}
+function routes(){
+  const usd=+$('amt').value, out=[];
+  for(const a in books)for(const b in books){
+    if(a===b)continue;
+    const r=calc(books[a],books[b],usd,$('fa').value/100,$('fb').value/100,+$('wf').value);
+    if(!r)continue;
+    const A=wal[a+coin], B=wal[b+coin], blocked=A?.[1]===false||B?.[0]===false;
+    const risk=blocked?'Blocked':r.roi>3||r.slip>usd*.005?'High':A&&B?'Low':'Medium';
+    out.push({...r,a,b,risk,blocked});
+  }
+  return out.sort((x,y)=>x.blocked-y.blocked||y.net-x.net);
+}
+function depth(x){
+  const o=books[x];
+  if(!o)return`<div class="card"><h2>${x}</h2>Order book unavailable.</div>`;
+  const bid=o.bids[0], ask=o.asks[0], mid=(bid[0]+ask[0])/2;
+  const total=l=>l.reduce((t,[p,s])=>t+p*s,0), tb=total(o.bids), ta=total(o.asks);
+  const within=(l,pc)=>(Math.abs(l[l.length-1][0]/mid-1)<pc/100?'≥ ':'')+money(total(l.filter(([p])=>Math.abs(p/mid-1)<=pc/100)));
+  const lo=o.bids[o.bids.length-1][0], hi=o.asks[o.asks.length-1][0], top=Math.max(tb,ta), X=p=>(p-lo)/(hi-lo||1)*600;
+  const area=(l,col)=>{let sum=0;const pts=l.map(([p,s])=>{sum+=p*s;return X(p)+','+(150-sum/top*145)}).join(' ');return`<polygon fill="${col}" opacity=".7" points="${X(l[0][0])},150 ${pts} ${X(l[l.length-1][0])},150"/>`};
+  const level=([p,s],c)=>`<div class="row ${c}"><span>${px(p)}</span><span>${s.toLocaleString('en-US',{maximumFractionDigits:4})} ${coin}</span></div>`;
+  return`<div class="card"><h2>${x} · ${coin}/${pair}</h2>
+  <div class="row"><span class="up">Best bid ${px(bid[0])}</span><span class="down">Best ask ${px(ask[0])}</span></div>
+  <div class="row"><small>Spread ${((ask[0]/bid[0]-1)*100).toFixed(3)}%</small><small>Imbalance ${((tb-ta)/(tb+ta)*100).toFixed(0)}% ${tb>ta?'buyers':'sellers'}</small></div>
+  <div class="row"><small>Loaded bids ${money(tb)}</small><small>Loaded asks ${money(ta)}</small></div>
+  <svg viewBox="0 0 600 150">${area(o.bids,'#22e27a')}${area(o.asks,'#ff5d6c')}</svg>
+  <table><tr><th>From mid</th><th>Buy side</th><th>Sell side</th></tr>${[.5,1,2,5].map(p=>`<tr><td>${p}%</td><td class="up">${within(o.bids,p)}</td><td class="down">${within(o.asks,p)}</td></tr>`).join('')}</table>
+  ${o.asks.slice(0,6).reverse().map(l=>level(l,'down')).join('')}<hr>${o.bids.slice(0,6).map(l=>level(l,'up')).join('')}
+  <small>Source: ${x} public spot API · ${time(o.t)}</small></div>`;
+}
+function render(){
+  const all=routes();
+  if(!picked&&all[0]){$('a').value=all[0].a;$('b').value=all[0].b}
+  const a=$('a').value, b=$('b').value, r=all.find(x=>x.a===a&&x.b===b);
+  const line=(n,v)=>`<div class="row"><span>${n}</span><span>${v}</span></div>`;
+  $('calc').innerHTML=`<h2>🧮 Buy on ${a}, sell on ${b}</h2>`+(r?line('Average buy price',px(r.buy))+line('Average sell price',px(r.sell))+line('Gross at best prices',money(r.gross))+line('Slippage',money(-r.slip))+line('Buy fee',money(-r.buyFee))+line('Sell fee',money(-r.sellFee))+line('Withdrawal/network',money(-r.wf))+
+    `<div class="row"><b>Estimated net</b><b class="${cls(r.net)}">${money(r.net)} (${r.roi.toFixed(2)}%)</b></div>`+line('Risk',r.risk)+'<small>Check that both exchanges use the same network. Prices can move during the transfer.</small>'
+    :'<b class="down">Not executable.</b> Pick two different exchanges with enough depth for this amount.');
+  $('routes').innerHTML='<tr><th>Buy → Sell</th><th>Net</th><th>ROI</th><th>Risk</th></tr>'+all.slice(0,6).map(r=>`<tr data-a="${r.a}" data-b="${r.b}"><td>${r.a} → ${r.b}</td><td class="${cls(r.net)}">${money(r.net)}</td><td>${r.roi.toFixed(2)}%</td><td>${r.risk}</td></tr>`).join('');
+  $('compare').innerHTML='<tr><th>Exchange</th><th>Bid</th><th>Ask</th><th>Deposit / Withdraw</th></tr>'+Object.entries(books).map(([x,o])=>{const w=wal[x+coin];return`<tr><td>${x}</td><td class="up">${px(o.bids[0][0])}</td><td class="down">${px(o.asks[0][0])}</td><td>${w?(w[0]?'Open':'Closed')+' / '+(w[1]?'Open':'Closed'):'Unknown'}</td></tr>`}).join('');
+  $('books').innerHTML=depth(a)+(a===b?'':depth(b));
+}
+$('routes').onclick=e=>{const t=e.target.closest('[data-a]');if(!t)return;picked=true;$('a').value=t.dataset.a;$('b').value=t.dataset.b;render();$('calc').scrollIntoView()};
+['a','b'].forEach(i=>$(i).onchange=()=>{picked=true;render()});
+['amt','wf','fa','fb'].forEach(i=>$(i).oninput=render);
+['coin','pair'].forEach(i=>$(i).onchange=()=>{
+  const c=$('coin').value.trim().toUpperCase();
+  if(!/^[A-Z0-9]{1,15}$/.test(c))return;
+  coin=c;pair=$('pair').value;books={};picked=false;$('status').textContent='Loading order books…';render();load();
+});
+setInterval(load,5000);setInterval(()=>wal={},300000);
+load();
+</script></body></html>
