@@ -59,7 +59,7 @@ small{color:var(--dim)}
 <label>Min 24h volume ($ million)<input id="vol" type="number" inputmode="decimal" value="0" min="0"></label>
 <label>Sort by<select id="sort"><option value="net">Net gain</option><option value="fund">Funding</option><option value="left">Next funding time</option><option value="vol">Volume</option></select></label>
 <label id="holdbox">Holding time<select id="hold"><option value="0">Until first payment</option><option value="8">8 hours</option><option value="24" selected>24 hours</option><option value="72">3 days</option></select></label>
-<label class="pd">Alert at a move of (%)<input id="move" type="number" inputmode="decimal" value="3" min="0.5" step="0.5"></label>
+<label class="pd">Alert at a move of (%)<input id="move" type="number" inputmode="decimal" value="2" min="0.5" step="0.5"></label>
 <label class="pd">Time window<select id="win"><option value="2">30 seconds</option><option value="4">1 minute</option><option value="20" selected>5 minutes</option></select></label>
 <label class="pd">Show<select id="dir"><option value="0">Pumps and dumps</option><option value="1">Pumps only</option><option value="-1">Dumps only</option></select></label>
 <label style="grid-column:1/-1">Proxy address (only if needed)<input id="proxy" placeholder="https://name.workers.dev"></label>
@@ -86,6 +86,15 @@ const by=(l,k)=>Object.fromEntries(l.map(o=>[o[k],o]));
 const one=(x,c,sa,sb,fa,fb,r,h,v,sv)=>({x,c,sa:+sa,sb:+sb,fa:+fa,fb:+fb,r:r*100,h:+h||8,v:v/1e6,sv:sv/1e6});
 const each=fn=>C.flatMap(c=>{try{return[fn(c,c+'USDT')]}catch{return[]}});
 let mxH, gtC, kuC, wbC, bVol, oFund, bInfo, gInfo, gCoins, tab=0, paused=false, tick=0, busy=false;
+const hist={};
+function watch(x,l){
+  for(const [s,p] of l){
+    if(!/^[A-Z0-9]{1,15}USDT$/.test(s)||!(p>0))continue;
+    const h=hist[x+' '+s.slice(0,-4)]||=[];
+    h.push(p);
+    if(h.length>21)h.shift();
+  }
+}
 const sources={
   async MEXC(){
     const m='https://contract.mexc.com/api/v1/contract/';
@@ -95,6 +104,7 @@ const sources={
       for(let i=0;i<C.length;i+=10)await Promise.all(C.slice(i,i+10).map(async c=>{try{h[c]=(await get(m+'funding_rate/'+c+'_USDT')).data.collectCycle}catch{}}));
       mxH=h;
     }
+    watch('MEXC',s.map(o=>[o.symbol,+o.lastPrice]));
     const S=by(s,'symbol'), F=by(f.data,'symbol');
     return each((c,k)=>{const a=S[k], b=F[c+'_USDT'];return one('MEXC',c,a.askPrice,a.bidPrice,b.ask1,b.bid1,b.fundingRate,mxH[c],b.amount24,a.quoteVolume)});
   },
@@ -132,6 +142,7 @@ const sources={
     bInfo||=by(await get(f1+'fundingInfo'),'symbol');
     if(!bVol||tick%20===0)bVol=by(await get(s1+'24hr?type=MINI'),'symbol');
     const [s,f,b,p]=(await Promise.all([get(s1+'bookTicker'),get(f1+'ticker/24hr'),get(f1+'ticker/bookTicker'),get(f1+'premiumIndex')])).map(l=>by(l,'symbol'));
+    watch('Binance',Object.values(s).map(o=>[o.symbol,o.bidPrice>0&&o.askPrice>0?(+o.bidPrice + +o.askPrice)/2:0]));
     return each((c,k)=>one('Binance',c,s[k].askPrice,s[k].bidPrice,b[k].askPrice,b[k].bidPrice,p[k].lastFundingRate,bInfo[k]?.fundingIntervalHours,f[k].quoteVolume,bVol[k].quoteVolume));
   },
   async Bybit(){
@@ -191,25 +202,29 @@ cex.forEach(x=>$('ex').add(new Option(x,x)));
 types.forEach((name,i)=>{
   const b=document.createElement('button');
   b.textContent=name;
-  b.onclick=()=>{tab=i;render()};
+  b.onclick=()=>{tab=i;render();if(i===3)dexRefresh()};
   $('tabs').append(b);
 });
 const ph={};
 function pumps(q){
   const need=Math.max(.5,+$('move').value||0), n=+$('win').value, dir=+$('dir').value, out=[];
-  for(const c in ph){
-    if(!match(c,q))continue;
-    const a=ph[c].slice(-n-1);
-    if(a.length<2)continue;
+  let count=0;
+  for(const k in hist){
+    const [x,c]=k.split(' '), a=hist[k].slice(-n-1);
+    if(!match(c,q)||a.length<2)continue;
+    count++;
     const from=a[0], to=a[a.length-1], ch=(to/from-1)*100;
-    if(Math.abs(ch)<need||ch*dir<0)continue;
-    let at=1;
-    for(let i=2;i<a.length;i++)if(Math.abs(a[i]/a[i-1]-1)>Math.abs(a[at]/a[at-1]-1))at=i;
-    out.push({c,from,to,ch,ago:(a.length-1-at)*15});
+    if(ch*dir>=0)out.push({x,c,from,to,ch});
   }
-  return out.sort((x,y)=>x.ago-y.ago).map(o=>`<li><div class="row big"><span>${o.c}</span><span class="${o.ch<0?'down':'up'}">${o.ch<0?'Dump':'Pump'} ${o.ch.toFixed(2)}%</span></div>
-    <div class="row"><span>${price(o.from)} to ${price(o.to)}</span><small>biggest jump ${o.ago}s ago</small></div>${wallet(o.c,'Bitget')}</li>`).join('')
-    ||'<li>No sharp moves right now. Try a smaller move or a longer window.</li>';
+  if(!count)return '<li>Collecting prices… keep this page open for 1 minute.</li>';
+  out.sort((a,b)=>Math.abs(b.ch)-Math.abs(a.ch));
+  const hit=out.filter(o=>Math.abs(o.ch)>=need);
+  return `<li>Watching ${count} markets. ${hit.length?hit.length+' moved '+need+'% or more.':'Nothing moved '+need+'% yet. Biggest moves now:'}</li>`+(hit.length?hit:out).slice(0,30).map(o=>{
+    const w=gCoins?.[o.c]?.chains;
+    return `<li><div class="row big"><span>${o.c}</span><span class="${o.ch<0?'down':'up'}">${o.ch<0?'▼':'▲'} ${o.ch.toFixed(2)}%</span></div>
+    <div class="row"><span>${o.x}</span><span>${price(o.from)} to ${price(o.to)}</span></div>
+    <div class="row"><small>Bitget</small><small>${openText(w?.some(z=>z.rechargeable==='true'),'Deposit')} · ${openText(w?.some(z=>z.withdrawable==='true'),'Withdraw')}</small></div></li>`;
+  }).join('');
 }
 function cexTab(q,ex){
   const c=C.find(k=>k.includes(q)), now=Date.now();
@@ -314,18 +329,23 @@ async function lookup(a){
   const d=await get('https://api.dexscreener.com/latest/dex/search?q='+a);
   return (d.pairs||[]).filter(p=>same(a,p.baseToken.address)&&+p.priceUsd>0).sort((x,y)=>(y.liquidity?.usd||0)-(x.liquidity?.usd||0))[0];
 }
+let dexBusy=false;
+const okAddr=x=>/^(0x[0-9a-fA-F]{40}|[1-9A-HJ-NP-Za-km-z]{32,44})$/.test(x||'');
+function autoTokens(){
+  return C.flatMap(c=>{
+    if(tokens.some(t=>t.s===c))return [];
+    const l=[...(gCoins?.[c]?.chains||[]),...(kuC?.[c]?.chains||[])].filter(x=>okAddr(x.contractAddress));
+    const p=l.find(x=>/erc20/i.test(x.chain||x.chainName))||l[0];
+    return p?[{a:p.contractAddress,s:c,auto:true}]:[];
+  });
+}
 async function dexRefresh(){
-  if(paused)return;
-  await Promise.all(tokens.map(async t=>{try{dx[t.a]=await lookup(t.a)}catch{delete dx[t.a]}}));
+  if(paused||dexBusy||tab!==3||document.hidden)return;
+  dexBusy=true;
+  await Promise.all([...tokens,...autoTokens()].map(async t=>{try{dx[t.a]=await lookup(t.a)}catch{delete dx[t.a]}}));
+  dexBusy=false;
   render();
 }
-$('proxy').value=proxy;
-$('proxy').onchange=()=>{
-  const v=$('proxy').value.trim().replace(/\/+$/,'');
-  proxy=v.startsWith('https://')?v:'';
-  try{localStorage.setItem('proxy',proxy)}catch{}
-  refresh();
-};
 $('add').onclick=async()=>{
   const a=$('addr').value.trim(), msg=t=>$('msg').textContent=t;
   if(!/^(0x[0-9a-fA-F]{40}|[1-9A-HJ-NP-Za-km-z]{32,44})$/.test(a))return msg('That is not a token contract address.');
@@ -340,26 +360,35 @@ $('add').onclick=async()=>{
   }catch{msg('Could not reach DexScreener. Try again.')}
 };
 function dexTab(q){
-  return tokens.filter(t=>t.s.includes(q)).map(t=>{
-    const p=dx[t.a], del=`<button data-del="${esc(t.a)}">Remove</button>`;
-    if(!p)return `<li class="open"><div class="row big"><span>${esc(t.s)}</span><span>No data yet</span></div>${del}</li>`;
+  const cards=[];
+  for(const t of [...tokens,...autoTokens()]){
+    if(!match(t.s,q))continue;
+    const p=dx[t.a], del=t.auto?'':`<button data-del="${esc(t.a)}">Remove</button>`;
+    if(!p){
+      if(!t.auto)cards.push([-999,`<li class="open"><div class="row big"><span>${esc(t.s)}</span><span>No data yet</span></div>${del}</li>`]);
+      continue;
+    }
+    if(t.auto&&!(p.liquidity?.usd>1e5))continue;
     const d=+p.priceUsd;
-    const gaps=(fd[t.s]||[]).filter(e=>e.sa>0&&e.sb>0).map(e=>{
-      const sellCex=(e.sb/d-1)*100, sellDex=(d/e.sa-1)*100, v=Math.max(sellCex,sellDex);
+    const g=(fd[t.s]||[]).filter(e=>e.sa>0&&e.sb>0).map(e=>{
+      const a=(e.sb/d-1)*100, b=(d/e.sa-1)*100;
+      return {e,v:Math.max(a,b),side:a>b?'buy on DEX':'buy on CEX'};
+    }).sort((x,y)=>y.v-x.v).slice(0,3);
+    const rowsHtml=g.map(({e,v,side})=>{
       const ok=e.x==='Bitget'&&gCoins?.[t.s]?.chains.some(n=>n.contractAddress&&same(t.a,n.contractAddress));
-      return `<div class="row"><span>${e.x}${ok?' ✓':''}</span><span class="${v<0?'down':'up'}">${sellCex>sellDex?'buy on DEX':'buy on CEX'} ${v.toFixed(2)}%</span></div>`;
+      return `<div class="row"><span>${e.x}${ok?' ✓':''}</span><span class="${v<0?'down':'up'}">${side} ${v.toFixed(2)}%</span></div>`;
     }).join('');
-    return `<li class="open"><div class="row big"><span>${esc(t.s)}</span><span>${price(d)}</span></div>
-    <div><small>${esc(p.baseToken.name)} · ${esc(p.chainId)} · ${esc(p.dexId)}</small></div>
-    <div class="row"><small>Liquidity $${Math.round(p.liquidity?.usd||0).toLocaleString('en-US')}</small><small>5m ${+p.priceChange?.m5||0}% · 24h ${+p.priceChange?.h24||0}%</small></div>
-    ${gaps||'<div><small>No connected exchange lists this symbol.</small></div>'}${del}</li>`;
-  }).join('')||'<li>No tokens yet. Paste a contract address above.</li>';
+    cards.push([g[0]?.v??-999,`<li class="open"><div class="row big"><span>${esc(t.s)}</span><span>${price(d)}</span></div>
+    <div><small>${esc(p.baseToken.name)} · ${esc(p.chainId)} · ${esc(p.dexId)} · liquidity $${Math.round(p.liquidity?.usd||0).toLocaleString('en-US')}</small></div>
+    ${rowsHtml||'<div><small>No connected exchange lists this symbol.</small></div>'}${del}</li>`]);
+  }
+  return cards.sort((a,b)=>b[0]-a[0]).map(c=>c[1]).join('')||'<li>Loading DEX prices… wait 30 seconds. You can also add a token by address.</li>';
 }
 const price=n=>'$'+n.toLocaleString('en-US',n<1?{maximumSignificantDigits:5}:{maximumFractionDigits:n>100?2:4});
 function render(){draw();deco()}
 function draw(){
   [...$('tabs').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===tab));
-  $('hint').textContent=tab===3?'Tokens you added. ✓ means Bitget lists the same address. Without ✓, the exchange coin may be a different token. Gaps are before fees, gas and slippage.':tab===6?'One coin on each exchange. Type a coin name; BTC shows first.':tab===5?'Coins whose price rose or fell sharply. A pump can reverse in seconds.':tab===4?'Long on one exchange, short on another. A plus rate means longs pay shorts; a minus rate means shorts pay longs. Trade amount is for each side.':tab===1||tab===2?'With futures, a gain happens only if the two prices come together.':'';
+  $('hint').textContent=tab===3?'DEX price against exchanges. ✓ means Bitget lists the same address. Without ✓, the exchange coin may be a different token. Gaps are before fees, gas and slippage.':tab===6?'One coin on each exchange. Type a coin name; BTC shows first.':tab===5?'Coins whose price rose or fell sharply. A pump can reverse in seconds.':tab===4?'Long on one exchange, short on another. A plus rate means longs pay shorts; a minus rate means shorts pay longs. Trade amount is for each side.':tab===1||tab===2?'With futures, a gain happens only if the two prices come together.':'';
   const q=$('q').value.trim().toUpperCase(), ex=$('ex').value;
   const amt=Math.max(0,+$('amt').value||0), f=Math.max(0,+$('fee').value||0)/100, min=+$('min').value||0;
   const fut=tab===1||tab===2, vol=+$('vol').value||0, key=$('sort').value;
@@ -393,7 +422,7 @@ setInterval(refresh,15000);
 render();
 refresh();
 dexRefresh();
-setInterval(dexRefresh,15000);
+setInterval(dexRefresh,30000);
 </script>
 </body>
 </html>
