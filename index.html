@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SpreadScout — live</title>
+<meta name="claude:search" content="A crypto arbitrage scanner using public exchange prices. Filter price gaps between exchanges, compare funding fees and payment times, compare spot and futures on each exchange, check whether deposits and withdrawals are open, and watch for sudden pumps and dumps. A phone-friendly list layout.">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#eef3f2;--card:#fff;--text:#10262a;--dim:#526a6e;--line:#d3e0de;--acc:#0b6e75;--on:#fff;--up:#08784f;--down:#b42335;--note:#ffe9b8;--nt:#4d3500;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e2226;--card:#163238;--text:#e7f2f1;--dim:#9cb8ba;--line:#2a4a50;--acc:#6fd3d0;--on:#062326;--up:#6ee0a8;--down:#ff98a2;--note:#4a3a10;--nt:#ffe9b8;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e2226;--card:#163238;--text:#e7f2f1;--dim:#9cb8ba;--line:#2a4a50;--acc:#6fd3d0;--on:#062326;--up:#6ee0a8;--down:#ff98a2;--note:#4a3a10;--nt:#ffe9b8;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:16px}
+h1{margin:0;font-size:1.9rem;letter-spacing:-.02em}
+p{margin:6px 0;color:var(--dim)}
+.note{background:var(--note);color:var(--nt);padding:8px 12px;border-radius:6px}
+.tabs,.filters{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+button,input,select{font:inherit;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px;width:100%;min-width:0}
+button[aria-pressed="true"]{background:var(--acc);color:var(--on);border-color:var(--acc);font-weight:600}
+label{font-size:.85rem;color:var(--dim)}
+ul{list-style:none;margin:0;padding:0;background:var(--card);border-radius:10px}
+li{padding:12px;border-bottom:1px solid var(--line)}
+li:last-child{border:0}
+.row{display:flex;justify-content:space-between;gap:12px;font-variant-numeric:tabular-nums}
+.big{font-size:1.25rem;font-weight:700}
+.up{color:var(--up)}.down{color:var(--down)}
+small{color:var(--dim)}
+</style>
+</head>
+<body>
+<main>
+<h1>SpreadScout</h1>
+<p>Find price gaps for the same coin across exchanges.</p>
+<p class="note" id="status">Connecting to exchanges…</p>
+<div class="tabs" id="tabs"></div>
+<p id="hint"></p>
+<div class="filters">
+<label>Coin<input id="q" placeholder="e.g. BTC"></label>
+<label>Exchange<select id="ex"><option value="">All exchanges</option></select></label>
+<label>Trade amount ($)<input id="amt" type="number" inputmode="decimal" value="1000" min="0"></label>
+<label>Fee per trade (%)<input id="fee" type="number" inputmode="decimal" value="0.1" min="0" step="0.01"></label>
+<label>Minimum net gain (%)<input id="min" type="number" inputmode="decimal" value="-1" step="0.1"></label>
+<label>Min 24h volume ($ million)<input id="vol" type="number" inputmode="decimal" value="0" min="0"></label>
+<label>Sort by<select id="sort"><option value="net">Net gain</option><option value="fund">Funding</option><option value="left">Next funding time</option><option value="vol">Volume</option></select></label>
+<label id="holdbox">Holding time<select id="hold"><option value="0">Until first payment</option><option value="8">8 hours</option><option value="24" selected>24 hours</option><option value="72">3 days</option></select></label>
+<label class="pd">Alert at a move of (%)<input id="move" type="number" inputmode="decimal" value="3" min="0.5" step="0.5"></label>
+<label class="pd">Time window<select id="win"><option value="2">30 seconds</option><option value="4">1 minute</option><option value="20" selected>5 minutes</option></select></label>
+<label class="pd">Show<select id="dir"><option value="0">Pumps and dumps</option><option value="1">Pumps only</option><option value="-1">Dumps only</option></select></label>
+<label>Price updates<button id="pause">Pause</button></label>
+</div>
+<ul id="list"></ul>
+<p><small>Estimates leave out withdrawal fees, network fees, slippage and price differences between exchanges. Funding rates can change before payment.</small></p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const C=['BTC','ETH','SOL','XRP','DOGE','AVAX','LINK','ADA'];
+const cex=['Binance','Bybit','OKX','Bitget'];
+const types=['Spot to spot','Spot to futures','Futures to futures','CEX to DEX','Funding fee arbitrage','Pump and dump alerts','CEX spot and futures'];
+const rows=[], fd={}, src={};
+C.forEach(c=>fd[c]=[]);
+const get=async u=>{const r=await fetch(u,{signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error(r.status);return r.json()};
+const by=(l,k)=>Object.fromEntries(l.map(o=>[o[k],o]));
+const one=(x,c,sa,sb,fa,fb,r,h,v,sv)=>({x,c,sa:+sa,sb:+sb,fa:+fa,fb:+fb,r:r*100,h:+h||8,v:v/1e6,sv:sv/1e6});
+const each=fn=>C.flatMap(c=>{try{return[fn(c,c+'USDT')]}catch{return[]}});
+let bInfo, gInfo, gCoins, tab=0, paused=false, tick=0, busy=false;
+const sources={
+  async Binance(){
+    const f1='https://fapi.binance.com/fapi/v1/';
+    bInfo||=by(await get(f1+'fundingInfo'),'symbol');
+    const [s,f,b,p]=(await Promise.all([
+      get('https://api.binance.com/api/v3/ticker/24hr?symbols='+encodeURIComponent(JSON.stringify(C.map(c=>c+'USDT')))),
+      get(f1+'ticker/24hr'),get(f1+'ticker/bookTicker'),get(f1+'premiumIndex')])).map(l=>by(l,'symbol'));
+    return each((c,k)=>one('Binance',c,s[k].askPrice,s[k].bidPrice,b[k].askPrice,b[k].bidPrice,p[k].lastFundingRate,bInfo[k]?.fundingIntervalHours,f[k].quoteVolume,s[k].quoteVolume));
+  },
+  async Bybit(){
+    const u='https://api.bybit.com/v5/market/tickers?category=';
+    const [s,f]=(await Promise.all([get(u+'spot'),get(u+'linear')])).map(d=>by(d.result.list,'symbol'));
+    return each((c,k)=>one('Bybit',c,s[k].ask1Price,s[k].bid1Price,f[k].ask1Price,f[k].bid1Price,f[k].fundingRate,f[k].fundingIntervalHour,f[k].turnover24h,s[k].turnover24h));
+  },
+  async OKX(){
+    const u='https://www.okx.com/api/v5/';
+    const [s,f]=(await Promise.all([get(u+'market/tickers?instType=SPOT'),get(u+'market/tickers?instType=SWAP')])).map(d=>by(d.data,'instId'));
+    const all=await Promise.all(C.map(async c=>{try{
+      const a=s[c+'-USDT'], b=f[c+'-USDT-SWAP'], d=(await get(u+'public/funding-rate?instId='+c+'-USDT-SWAP')).data[0];
+      return one('OKX',c,a.askPx,a.bidPx,b.askPx,b.bidPx,d.fundingRate,(d.nextFundingTime-d.fundingTime)/36e5,b.volCcy24h*b.last,a.volCcy24h);
+    }catch{return null}}));
+    return all.filter(Boolean);
+  },
+  async Bitget(){
+    const u='https://api.bitget.com/api/v2/';
+    gInfo||=by((await get(u+'mix/market/contracts?productType=USDT-FUTURES')).data,'symbol');
+    if(!gCoins||tick%20===0)gCoins=await get(u+'spot/public/coins').then(d=>by(d.data,'coin')).catch(()=>null);
+    const [s,f]=(await Promise.all([get(u+'spot/market/tickers'),get(u+'mix/market/tickers?productType=USDT-FUTURES')])).map(d=>by(d.data,'symbol'));
+    return each((c,k)=>({...one('Bitget',c,s[k].askPr,s[k].bidPr,f[k].askPr,f[k].bidPr,f[k].fundingRate,gInfo[k]?.fundInterval,f[k].usdtVolume,s[k].usdtVolume),
+      dep:gCoins?.[c]?.chains.some(n=>n.rechargeable==='true'),wd:gCoins?.[c]?.chains.some(n=>n.withdrawable==='true')}));
+  }
+};
+async function refresh(){
+  if(paused||busy)return;
+  busy=true;
+  const res=await Promise.allSettled(cex.map(x=>sources[x]()));
+  const ok=[], bad=[], got={};
+  res.forEach((r,i)=>{
+    if(r.status==='fulfilled'&&r.value.length){ok.push(cex[i]);r.value.forEach(e=>(got[e.c]||=[]).push(e))}
+    else bad.push(cex[i]);
+  });
+  rows.length=0;
+  for(const c of C){
+    fd[c]=got[c]||[];
+    const m=fd[c][0];
+    if(m){
+      if(src[c]!==m.x){ph[c]=[];src[c]=m.x}
+      ph[c].push((m.sa+m.sb)/2);
+      if(ph[c].length>21)ph[c].shift();
+    }else{ph[c]=[];src[c]=null}
+    for(const a of fd[c])for(const b of fd[c]){
+      const add=(t,buy,sell,vol)=>buy>0&&sell>0&&rows.push({t,c,a:a.x,b:b.x,p:buy,g:(sell/buy-1)*100,fa:a.r,fb:b.r,h:b.h,vol});
+      add(1,a.sa,b.fb,Math.min(a.sv,b.v));
+      if(a!==b){add(0,a.sa,b.sb,Math.min(a.sv,b.sv));add(2,a.fa,b.fb,Math.min(a.v,b.v))}
+    }
+  }
+  $('status').textContent=(ok.length?'Live from '+ok.join(', ')+' at '+new Date().toLocaleTimeString()+'.':'No exchange connected.')+(bad.length?' Not connected: '+bad.join(', ')+'.':'');
+  tick++; busy=false; render();
+}
+cex.forEach(x=>$('ex').add(new Option(x,x)));
+types.forEach((name,i)=>{
+  const b=document.createElement('button');
+  b.textContent=name;
+  b.hidden=i===3;
+  b.onclick=()=>{tab=i;render()};
+  $('tabs').append(b);
+});
+const ph={};
+function pumps(q){
+  const need=Math.max(.5,+$('move').value||0), n=+$('win').value, dir=+$('dir').value, out=[];
+  for(const c in ph){
+    if(!c.includes(q))continue;
+    const a=ph[c].slice(-n-1);
+    if(a.length<2)continue;
+    const from=a[0], to=a[a.length-1], ch=(to/from-1)*100;
+    if(Math.abs(ch)<need||ch*dir<0)continue;
+    let at=1;
+    for(let i=2;i<a.length;i++)if(Math.abs(a[i]/a[i-1]-1)>Math.abs(a[at]/a[at-1]-1))at=i;
+    out.push({c,from,to,ch,ago:(a.length-1-at)*15});
+  }
+  return out.sort((x,y)=>x.ago-y.ago).map(o=>`<li><div class="row big"><span>${o.c}</span><span class="${o.ch<0?'down':'up'}">${o.ch<0?'Dump':'Pump'} ${o.ch.toFixed(2)}%</span></div>
+    <div class="row"><span>${price(o.from)} to ${price(o.to)}</span><small>biggest jump ${o.ago}s ago</small></div>${wallet(o.c,'Bitget')}</li>`).join('')
+    ||'<li>No sharp moves right now. Try a smaller move or a longer window.</li>';
+}
+function cexTab(q,ex){
+  const c=C.find(k=>k.includes(q)), now=Date.now();
+  if(!c)return '<li>No coin matches. Try BTC or ETH.</li>';
+  return fd[c].filter(p=>!ex||p.x===ex).map(p=>`<li><div class="row big"><span>${p.x}</span><span>${c}</span></div>
+    <div class="row"><span>Spot</span><span>${price(p.sa)}</span></div>
+    <div class="row"><span>Futures</span><span>${price(p.fa)}</span></div>
+    <div class="row"><small>Funding ${p.r.toFixed(4)}% every ${p.h}h</small><small>next in ${dur(p.h*36e5-now%(p.h*36e5))}</small></div>
+    <div class="row"><small>24h spot volume</small><small>$${p.sv.toFixed(1)}M</small></div>
+    ${wallet(c,p.x)}</li>`).join('')||'<li>No data from this exchange yet.</li>';
+}
+const openText=(ok,n)=>ok===undefined?`${n} unknown`:`<span class="${ok?'up':'down'}">${n} ${ok?'open':'closed'}</span>`;
+function wallet(c,x){
+  const p=fd[c].find(e=>e.x===x);
+  return `<div class="row"><small>${x}</small><small>${p?openText(p.dep,'Deposit')+' · '+openText(p.wd,'Withdraw'):'not connected'}</small></div>`;
+}
+function blocked(r){
+  const a=fd[r.c].find(e=>e.x===r.a), b=fd[r.c].find(e=>e.x===r.b);
+  return (r.t===0||r.t===3)&&(a?.wd===false||b?.dep===false)?'<small class="down"><b>Transfer blocked: you cannot move this coin now.</b></small>':'';
+}
+function closed(c){
+  return [['dep','Deposit'],['wd','Withdraw']].map(([k,n])=>{
+    const l=fd[c].filter(e=>!e[k]).map(e=>e.x);
+    return `<div><small class="${l.length?'down':'up'}">${n} ${l.length?'closed on '+l.join(', '):'open on all CEXs'}</small></div>`;
+  }).join('');
+}
+const dur=ms=>`${Math.floor(ms/36e5)}h ${Math.floor(ms/6e4)%60}m`;
+function funding(q,ex,amt,f,min,vol,key){
+  const now=Date.now(), H=+$('hold').value, left=p=>p.h*36e5-now%(p.h*36e5), out=[];
+  for(const c in fd){
+    if(!c.includes(q))continue;
+    let best;
+    for(const a of fd[c])for(const b of fd[c]){
+      const v=Math.min(a.v,b.v);
+      if(a===b||v<vol||(ex&&a.x!==ex&&b.x!==ex))continue;
+      const first=Math.min(left(a),left(b)), end=now+(H?H*36e5:first);
+      const n=p=>Math.floor(end/(p.h*36e5))-Math.floor(now/(p.h*36e5));
+      const na=n(a), nb=n(b), fund=nb*b.r-na*a.r, net=fund-400*f;
+      if(!best||net>best.net)best={c,a,b,na,nb,fund,net,vol:v,left:first};
+    }
+    if(best&&best.net>=min)out.push(best);
+  }
+  out.sort((x,y)=>(key==='left'?x.left-y.left:y[key]-x[key])||y.net-x.net);
+  const money=p=>`<span class="${p<0?'down':'up'}">${p<0?'−':'+'}$${Math.abs(amt*p/100).toFixed(2)}</span>`;
+  const leg=(side,p,get,n)=>`<div class="row"><span>${side} on ${p.x}</span><span class="${get<0?'down':'up'}">you ${get<0?'pay':'get'} ${Math.abs(get).toFixed(3)}%</span></div>
+    <div class="row"><small>Every ${p.h}h, next in ${dur(left(p))}</small><small>payments: ${n}</small></div>`;
+  return out.map(o=>`<li><div class="row big"><span>${o.c}</span><span class="${o.net<0?'down':'up'}">${o.net.toFixed(2)}%</span></div>
+    ${leg('Long',o.a,-o.a.r,o.na)}${leg('Short',o.b,o.b.r,o.nb)}
+    <div class="row"><small>Funding total</small><small>${money(o.fund)}</small></div>
+    <div class="row"><small>Trading fees (4 trades)</small><small>${money(-400*f)}</small></div>
+    <div class="row"><b>Result</b><b>${money(o.net)}</b></div>
+    ${wallet(o.c,o.a.x)}${wallet(o.c,o.b.x)}${o.a.r<0&&o.b.r>0?'<small class="up">Both sides pay you.</small>':''}</li>`).join('')
+    ||'<li>No trade matches. Choose a longer holding time or set minimum net gain to -1.</li>';
+}
+const price=n=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:n>100?2:4,maximumFractionDigits:n>100?2:4});
+function render(){
+  [...$('tabs').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===tab));
+  $('hint').textContent=tab===6?'One coin on each exchange. Type a coin name; BTC shows first.':tab===5?'Coins whose price rose or fell sharply. A pump can reverse in seconds.':tab===4?'Long on one exchange, short on another. A plus rate means longs pay shorts; a minus rate means shorts pay longs. Trade amount is for each side.':tab===1||tab===2?'With futures, a gain happens only if the two prices come together.':'';
+  const q=$('q').value.trim().toUpperCase(), ex=$('ex').value;
+  const amt=Math.max(0,+$('amt').value||0), f=Math.max(0,+$('fee').value||0)/100, min=+$('min').value||0;
+  const fut=tab===1||tab===2, vol=+$('vol').value||0, key=$('sort').value;
+  $('holdbox').hidden=tab!==4;
+  ['ex','amt','fee','min','vol','sort'].forEach(id=>$(id).parentElement.hidden=tab===5||(tab===6&&id!=='ex'));
+  document.querySelectorAll('.pd').forEach(e=>e.hidden=tab!==5);
+  if(tab===5){$('list').innerHTML=pumps(q);return}
+  if(tab===6){$('list').innerHTML=cexTab(q,ex);return}
+  if(tab===4){$('list').innerHTML=funding(q,ex,amt,f,min,vol,key);return}
+  const list=rows.filter(r=>r.t===tab&&r.c.includes(q)&&(!ex||r.a===ex||r.b===ex)&&r.vol>=vol)
+    .map(r=>{const sell=r.p*(1+r.g/100), ms=r.h*36e5, left=ms-Date.now()%ms;
+      const fund=tab===1?r.fb:tab===2?r.fb-r.fa:0;
+      return{...r,sell,fund,left,net:sell*(1-f)/(r.p*(1+f))-1}})
+    .filter(r=>r.net*100>=min)
+    .sort((x,y)=>(key==='left'?(fut?x.left-y.left:0):y[key]-x[key])||y.net-x.net);
+  $('list').innerHTML=list.map(r=>{
+    const cls=r.net<0?'down':'up';
+    return `<li><div class="row big"><span>${r.c}</span><span class="${cls}">${(r.net*100).toFixed(2)}%</span></div>
+    <div class="row"><span>Buy on ${r.a}</span><span>${price(r.p)}</span></div>
+    <div class="row"><span>Sell on ${r.b}</span><span>${price(r.sell)}</span></div>
+    <div class="row"><small>Estimated result</small><small class="${cls}">$${(amt*r.net).toFixed(2)}</small></div>
+    ${fut?`<div class="row"><small>Funding rate, every ${r.h}h</small><small class="${r.fund<0?'down':'up'}">${r.fund.toFixed(3)}% ($${(amt*r.fund/100).toFixed(2)})</small></div>
+    <div class="row"><small>Next funding in</small><small>${Math.floor(r.left/36e5)}h ${Math.floor(r.left/6e4)%60}m</small></div>`:''}
+    <div class="row"><small>24h volume</small><small>$${r.vol.toFixed(1)}M</small></div>${wallet(r.c,r.a)}${r.a===r.b?'':wallet(r.c,r.b)}${blocked(r)}</li>`;
+  }).join('')||'<li>No gaps match. Lower the minimum gain or clear a filter.</li>';
+}
+['q','ex','amt','fee','min','vol','sort','hold','move','win','dir'].forEach(id=>$(id).addEventListener('input',render));
+$('pause').onclick=()=>{paused=!paused;$('pause').textContent=paused?'Resume':'Pause'};
+setInterval(refresh,15000);
+render();
+refresh();
+</script>
+</body>
+</html>
