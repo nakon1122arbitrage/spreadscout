@@ -491,9 +491,15 @@ function dots(c,x){
   const v=l?[l.every(n=>n[1]===undefined)?undefined:l.some(n=>n[1]),l.some(n=>n[2])]:[p?.dep,p?.wd];
   return `${x} `+v.map((o,i)=>`<i class="dot ${o===undefined?'':o?'g':'r'}" title="${i?'Withdraw':'Deposit'}"></i>`).join('');
 }
+// small "D W network" dots beside each exchange in a pair
+function mini(c,x){
+  const dot=o=>`<i class="dot ${o===undefined?'':o?'g':'r'}" style="width:8px;height:8px"></i>`;
+  const p=(fd[c]||[]).find(e=>e.x===x), l=nets(c,x)||[['?',p?.dep,p?.wd]];
+  return l.slice(0,3).map(([n,d,w])=>` <span style="white-space:nowrap">D${dot(d)}W${dot(w)}${safe(n).toUpperCase()}</span>`).join('')+(l.length>3?' +'+(l.length-3):'');
+}
 // every exchange pair for one coin, shown inside the opened card
 function pairs(g){
-  return `<div><b>All exchange pairs</b>${g.slice(0,30).map(r=>`<div class="row" style="border-top:1px solid var(--line);padding:4px 0"><small>Buy ${r.a} ${price(r.p)}<br>Sell ${r.b} ${price(r.sell)}<br><a href="${trk(r.c,[r.t,r.c,r.a,r.b].join('|'))}">📈 Tracker</a>${r.t==0?warn(r.a,r.b):''}</small><b class="${r.net<0?'down':'up'}">${(r.net*100).toFixed(2)}%</b></div>`).join('')}${g.length>30?`<small>Showing the best 30 of ${g.length}.</small>`:''}</div>`;
+  return `<div><b>All exchange pairs</b>${g.slice(0,30).map(r=>`<div class="row" style="border-top:1px solid var(--line);padding:4px 0"><small style="min-width:0">Buy ${r.a} ${price(r.p)}${r.t==0?mini(r.c,r.a):''}<br>Sell ${r.b} ${price(r.sell)}${r.t==0?mini(r.c,r.b):''}<br><a href="${trk(r.c,[r.t,r.c,r.a,r.b].join('|'))}">📈 Tracker</a>${r.t==0?warn(r.a,r.b):''}</small><b class="${r.net<0?'down':'up'}">${(r.net*100).toFixed(2)}%</b></div>`).join('')}${g.length>30?`<small>Showing the best 30 of ${g.length}.</small>`:''}</div>`;
 }
 // tracker link that keeps the card's coin and both exchanges (0 spot-spot, 1 spot-futures, 2 futures-futures)
 function trk(c,ds){
