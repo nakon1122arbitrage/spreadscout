@@ -384,6 +384,7 @@ function lbNets(c){
   return lbD[c];
 }
 async function loadNets(){
+  loadBinance();
   if(Date.now()-netAt<3e5)return;
   netAt=Date.now();
   await Promise.all([
@@ -392,6 +393,16 @@ async function loadNets(){
   ]);
 }
 const yes=v=>v===true||v==='true'?true:v===false||v==='false'?false:undefined;
+// Binance's website list (unofficial, about 2 MB, so fetched at most every 15 minutes)
+let bnN, bnAt=0, bnWait;
+function loadBinance(){
+  if(bnWait||Date.now()-bnAt<9e5)return bnWait;
+  const u='https://www.binance.com/bapi/capital/v1/public/capital/getNetworkCoinAll';
+  const j=async x=>{const r=await fetch(x,{signal:AbortSignal.timeout(30000)});if(!r.ok)throw 0;return r.json()};
+  return bnWait=j(u).catch(()=>{if(!proxy)throw 0;return j(proxy.replace(/\/$/,'')+'?url='+encodeURIComponent(u))})
+    .then(d=>{bnN=Object.fromEntries(d.data.map(o=>[o.coin,o.networkList]));bnAt=Date.now()})
+    .catch(()=>{bnAt=Date.now()-6e5}).finally(()=>bnWait=null);
+}
 // [network name, deposit open, withdraw open]
 function nets(c,x){
   const m=(l,f)=>l&&l.length?l.map(f):undefined;
@@ -401,6 +412,7 @@ function nets(c,x){
   if(x==='HTX')return m(htxN?.[c],n=>[n.displayName||n.chain,n.depositStatus==='allowed',n.withdrawStatus==='allowed']);
   if(x==='XT'||x==='XT.com')return m(xtN?.[c],n=>[n.chain,n.depositEnabled,n.withdrawEnabled]);
   if(x.startsWith('LBank'))return m(lbNets(c),n=>[n.chainName||c,yes(n.canDeposit),yes(n.canDraw)]);
+  if(x==='Binance')return m(bnN?.[c],n=>[n.network,n.depositEnable,n.withdrawEnable]);
   if(x==='WhiteBIT'){
     const k=wbC?.[c]?.networks, d=k?.deposits||[], w=k?.withdraws||[];
     return m([...new Set([...d,...w])],n=>[n,d.includes(n),w.includes(n)]);

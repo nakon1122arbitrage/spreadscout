@@ -137,6 +137,16 @@ async function chart(){
     $('chart').innerHTML=`<svg viewBox="0 0 300 150" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="#22e27a" stroke-width="1.5"/></svg><small>Now ${v.at(-1).toFixed(3)}% · Average ${(v.reduce((s,z)=>s+z)/v.length).toFixed(3)}% · Max ${hi.toFixed(3)}% · Min ${lo.toFixed(3)}%<br>From candle closing prices, so approximate.</small>`;
   }catch{if(id===run)$('chart').innerHTML='<small>No history for this pair.</small>'}
 }
+// Binance's website list (unofficial, about 2 MB, so fetched at most every 15 minutes)
+let bnN, bnAt=0, bnWait;
+function loadBinance(){
+  if(bnWait||Date.now()-bnAt<9e5)return bnWait;
+  const u='https://www.binance.com/bapi/capital/v1/public/capital/getNetworkCoinAll';
+  const j=async x=>{const r=await fetch(x,{signal:AbortSignal.timeout(30000)});if(!r.ok)throw 0;return r.json()};
+  return bnWait=j(u).catch(()=>{if(!proxy)throw 0;return j(proxy.replace(/\/$/,'')+'?url='+encodeURIComponent(u))})
+    .then(d=>{bnN=Object.fromEntries(d.data.map(o=>[o.coin,o.networkList]));bnAt=Date.now()})
+    .catch(()=>{bnAt=Date.now()-6e5}).finally(()=>bnWait=null);
+}
 async function networks(name){
   const[x,type]=name.split(' '),c=coin;if(type==='futures')return'Futures: no coin transfer needed';
   const line=(t,d,w)=>`• ${String(t).replace(/[<>&]/g,'')}: deposit ${d?'open':'closed'}, withdraw ${w?'open':'closed'}`;
@@ -145,6 +155,7 @@ async function networks(name){
     if(x==='KuCoin')return(await get('https://api.kucoin.com/api/v3/currencies/'+c)).data.chains.map(k=>line(k.chainName,k.isDepositEnabled,k.isWithdrawEnabled)).join('<br>');
     if(x==='Bitget')return(await get(BG+'spot/public/coins?coin='+c)).data[0].chains.map(k=>line(k.chain,k.rechargeable==='true',k.withdrawable==='true')).join('<br>');
     if(x==='HTX')return(await get('https://api.huobi.pro/v2/reference/currencies?currency='+c.toLowerCase())).data[0].chains.map(k=>line(k.displayName,k.depositStatus==='allowed',k.withdrawStatus==='allowed')).join('<br>');
+    if(x==='Binance'){await loadBinance();return bnN[c].map(k=>line(k.network,k.depositEnable,k.withdrawEnable)).join('<br>')}
     if(x==='LBank')return(await get('https://api.lbkex.com/v2/assetConfigs.do?assetCode='+c.toLowerCase())).data.map(k=>line(k.chainName,String(k.canDeposit)==='true',String(k.canDraw)==='true')).join('<br>')||'LBank does not list this coin';
     if(x==='WhiteBIT'){const k=(await get('https://whitebit.com/api/v4/public/assets'))[c].networks,d=k.deposits||[],w=k.withdraws||[];return[...new Set([...d,...w])].map(t=>line(t,d.includes(t),w.includes(t))).join('<br>')}
     if(x==='XT')return(await get('https://sapi.xt.com/v4/public/wallet/support/currency')).result.find(o=>o.currency.toUpperCase()===c).supportChains.map(k=>line(k.chain,k.depositEnabled,k.withdrawEnabled)).join('<br>');
