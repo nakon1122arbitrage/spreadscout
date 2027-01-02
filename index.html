@@ -54,6 +54,7 @@ body[data-mode="dex"] :is(.stats,#chartcard,#topcard,.menu a:not([href="dex.html
 :root[data-theme="gold"] button[aria-pressed="true"],:root[data-theme="gold"] .go{background:#ffd400;color:#000}
 #chartcard:not([hidden]){position:fixed;left:8px;right:8px;bottom:calc(76px + env(safe-area-inset-bottom,0px));max-width:600px;margin:0 auto;max-height:65vh;overflow:auto;z-index:50;border-color:var(--acc);box-shadow:0 8px 30px #000c}
 #chartcard{display:none!important}
+#topcard{display:none}
 </style>
 </head>
 <body>
@@ -465,7 +466,7 @@ function stats(){
   const o=opps(), pos=o.filter(x=>x.net>0), amt=+$('amt').value||0;
   let vol=0;
   for(const c of C)for(const e of fd[c])vol+=e.sv||0;
-  $('stats').innerHTML=[['Opportunities',pos.length],['Best opportunity',o[0]?o[0].net.toFixed(2)+'%':'…'],['24h spot volume','$'+(vol/1000).toFixed(1)+'B'],['Average profit',pos.length?(pos.reduce((t,x)=>t+x.net,0)/pos.length).toFixed(2)+'%':'…']].map(([n,v])=>`<div><small>${n}</small><b>${v}</b></div>`).join('');
+  $('stats').innerHTML=[['Opportunities',pos.length],['Best opportunity',o[0]?o[0].net.toFixed(2)+'%':'…'],].map(([n,v])=>`<div><small>${n}</small><b>${v}</b></div>`).join('');
   $('top').innerHTML='<tr><th>Coin</th><th>%</th><th>Buy on</th><th>Sell on</th><th>Buy</th><th>Sell</th><th>Profit</th><th></th></tr>'+o.slice(0,8).map(r=>`<tr><td data-coin="${r.c}"><b>${r.c}</b>${r.warn?' ⚠':''}<br><small data-since="${mark('0|'+r.c+'|'+r.a+'|'+r.b)}">0s</small></td><td class="${r.net<0?'down':'up'}">${r.net.toFixed(2)}%</td><td>${r.a}</td><td>${r.b}</td><td>${price(r.p)}</td><td>${price(r.s)}</td><td>$${(amt*r.net/100).toFixed(2)}</td><td><a class="trade" target="_blank" rel="noopener" href="https://${(TRADE[r.a]||'').replace('#',r.c)}">Trade</a></td></tr>`).join('');
   $('watch').innerHTML=(fav.size?[...fav]:['BTC','ETH','SOL','XRP']).filter(c=>!banned.has(c)).map(c=>{
     const m=fd[c]?.[0], p=m&&((m.sa+m.sb)/2||(m.fa+m.fb)/2), o=bVol?.[c+'USDT']?.openPrice, ch=p&&o?(p/o-1)*100:null;
@@ -477,6 +478,10 @@ function dots(c,x){
   const l=nets(c,x), p=(fd[c]||[]).find(e=>e.x===x);
   const v=l?[l.some(n=>n[1]),l.some(n=>n[2])]:[p?.dep,p?.wd];
   return `${x} `+v.map((o,i)=>`<i class="dot ${o===undefined?'':o?'g':'r'}" title="${i?'Withdraw':'Deposit'}"></i>`).join('');
+}
+// every exchange pair for one coin, shown inside the opened card
+function pairs(g){
+  return `<div><b>All exchange pairs</b>${g.slice(0,30).map(r=>`<div class="row" style="border-top:1px solid var(--line);padding:4px 0"><small>Buy ${r.a} ${price(r.p)}<br>Sell ${r.b} ${price(r.sell)}</small><b class="${r.net<0?'down':'up'}">${(r.net*100).toFixed(2)}%</b></div>`).join('')}${g.length>30?`<small>Showing the best 30 of ${g.length}.</small>`:''}</div>`;
 }
 function deco(){
   document.querySelectorAll('#list li[data-s^="0|"]').forEach(li=>{
@@ -599,15 +604,18 @@ function draw(){
       return{...r,sell,fund,left,net:sell*(1-f)/(r.p*(1+f))-1}})
     .filter(r=>r.net*100>=min)
     .sort((x,y)=>(key==='left'?(fut?x.left-y.left:0):y[key]-x[key])||y.net-x.net);
-  $('list').innerHTML=(window.lowFirst?[...list].reverse():list).slice(0,$('list').classList.contains('all')?40:10).map(r=>{
-    const cls=r.net<0?'down':'up';
-    return `<li data-s="${r.t}|${r.c}|${r.a}|${r.b}"><div class="row big"><span>${r.c}</span><span class="${cls}">${(r.net*100).toFixed(2)}%</span></div>
+  const groups=new Map();
+  for(const r of list){groups.has(r.c)||groups.set(r.c,[]);groups.get(r.c).push(r)}
+  const coins=[...groups.values()];if(window.lowFirst)coins.reverse();
+  $('list').innerHTML=coins.slice(0,$('list').classList.contains('all')?40:10).map(g=>{
+    const r=g[0], cls=r.net<0?'down':'up';
+    return `<li data-s="${r.t}|${r.c}|${r.a}|${r.b}"><div class="row big"><span>${r.c}</span>${g.length>1?`<small>${g.length} pairs ▾</small>`:''}<span class="${cls}">${(r.net*100).toFixed(2)}%</span></div>
     <div class="row"><span>Buy on ${r.a}</span><span>${price(r.p)}</span></div>
     <div class="row"><span>Sell on ${r.b}</span><span>${price(r.sell)}</span></div>
     <div class="row"><small>Estimated result</small><small class="${cls}">$${(amt*r.net).toFixed(2)}</small></div>
     ${fut&&isFinite(r.fund)?`<div class="row"><small>Funding rate, every ${r.h}h</small><small class="${r.fund<0?'down':'up'}">${r.fund.toFixed(3)}% ($${(amt*r.fund/100).toFixed(2)})</small></div>
     <div class="row"><small>Next funding in</small><small>${Math.floor(r.left/36e5)}h ${Math.floor(r.left/6e4)%60}m</small></div>`:''}
-    <div class="row"><small>24h volume</small><small>${r.vol>=0?'$'+r.vol.toFixed(1)+'M':'unknown'}</small></div>${wallet(r.c,r.a)}${r.a===r.b?'':wallet(r.c,r.b)}${blocked(r)}</li>`;
+    <div class="row"><small>24h volume</small><small>${r.vol>=0?'$'+r.vol.toFixed(1)+'M':'unknown'}</small></div>${wallet(r.c,r.a)}${r.a===r.b?'':wallet(r.c,r.b)}${blocked(r)}${g.length>1?pairs(g):''}</li>`;
   }).join('')||'<li>No gaps match. Lower the minimum gain or clear a filter.</li>';
 }
 ['q','ex','amt','fee','min','vol','sort','hold','move','win','dir'].forEach(id=>$(id).addEventListener('input',()=>{clearTimeout(typing);typing=setTimeout(render,350)}));
@@ -672,7 +680,7 @@ $('theme').onclick=()=>{const t={dark:'gold',gold:'light'}[document.documentElem
 $('tz').value=tz;
 $('tz').onchange=()=>{tz=$('tz').value;keep('tz',tz);clock()};
 $('sound').onclick=()=>{ac=ac?null:new AudioContext();$('sound').textContent=ac?'🔔 Sound on':'🔕 Sound off';beep()};
-$('scan').onclick=()=>{refresh();$('top').scrollIntoView({block:'center'})};
+$('scan').onclick=()=>{refresh();$('list').scrollIntoView()};
 $('savecfg').onclick=()=>{keep('cfg',Object.fromEntries(['amt','fee','min','vol','alertAt'].map(k=>[k,$(k).value])));toast('Settings saved')};
 clock();setInterval(clock,1000);
 chart();setInterval(()=>document.hidden||chart(),30000);
