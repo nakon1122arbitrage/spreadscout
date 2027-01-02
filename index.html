@@ -53,6 +53,7 @@ body[data-mode="dex"] :is(.stats,#chartcard,#topcard,.menu a:not([href="dex.html
 :root[data-theme="gold"] button,:root[data-theme="gold"] .menu a{background:#000;color:#ffd400;border-color:#ffd400}
 :root[data-theme="gold"] button[aria-pressed="true"],:root[data-theme="gold"] .go{background:#ffd400;color:#000}
 #chartcard:not([hidden]){position:fixed;left:8px;right:8px;bottom:calc(76px + env(safe-area-inset-bottom,0px));max-width:600px;margin:0 auto;max-height:65vh;overflow:auto;z-index:50;border-color:var(--acc);box-shadow:0 8px 30px #000c}
+#chartcard{display:none!important}
 </style>
 </head>
 <body>
@@ -768,19 +769,6 @@ new MutationObserver(()=>{
   const m=document.getElementById('status').textContent.match(/Live from (.*?) at /);
   if(m)document.getElementById('xb').textContent=`🔗 Exchanges (${m[1].split(', ').length})`;
 }).observe(document.getElementById('status'),{childList:true,characterData:true,subtree:true});
-</script>
-<script>
-// the chart opens only when a coin card is tapped
-document.getElementById('list').addEventListener('click',e=>{
-  const li=e.target.closest('li');
-  if(!li||!li.dataset.c||e.target.closest('button,a'))return;
-  cc=li.dataset.c;
-  const card=document.getElementById('chartcard');
-  card.hidden=false;
-  chart();
-});
-document.body.append(document.getElementById('chartcard'));
-document.getElementById('cclose').onclick=()=>document.getElementById('chartcard').hidden=true;
 </script>
 <script>
 document.getElementById('rf').onclick=async e=>{
