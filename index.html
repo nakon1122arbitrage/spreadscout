@@ -52,6 +52,7 @@ body[data-mode="dex"] :is(.stats,#chartcard,#topcard,.menu a:not([href="dex.html
 :root[data-theme="gold"] body{background:#000}
 :root[data-theme="gold"] button,:root[data-theme="gold"] .menu a{background:#000;color:#ffd400;border-color:#ffd400}
 :root[data-theme="gold"] button[aria-pressed="true"],:root[data-theme="gold"] .go{background:#ffd400;color:#000}
+#chartcard:not([hidden]){position:fixed;left:8px;right:8px;bottom:calc(76px + env(safe-area-inset-bottom,0px));max-width:600px;margin:0 auto;max-height:65vh;overflow:auto;z-index:50;border-color:var(--acc);box-shadow:0 8px 30px #000c}
 </style>
 </head>
 <body>
@@ -776,9 +777,9 @@ document.getElementById('list').addEventListener('click',e=>{
   cc=li.dataset.c;
   const card=document.getElementById('chartcard');
   card.hidden=false;
-  document.getElementById('list').before(card);
-  chart();card.scrollIntoView({block:'start',behavior:'smooth'});
+  chart();
 });
+document.body.append(document.getElementById('chartcard'));
 document.getElementById('cclose').onclick=()=>document.getElementById('chartcard').hidden=true;
 </script>
 <script>
