@@ -124,7 +124,16 @@ function render(){
   const hi=all[0], lo=all[all.length-1], nx=all.length&&all.reduce((a,b)=>b.next<a.next?b:a);
   $('stats').innerHTML=hi?card('Top funding rate',hi.c+' · '+hi.x,pc(r8(hi)))+card('Lowest funding rate',lo.c+' · '+lo.x,pc(r8(lo)))+card('Average rate',all.length+' markets',pc(all.reduce((t,p)=>t+r8(p),0)/all.length))+card('Next funding',nx.c+' · '+nx.x,`<span data-n="${nx.next}">${left(nx.next)}</span>`):'';
   const opps=coins.map(c=>{const l=sane(list(c)),b=best(l);return b&&b.spread>=.01&&(!ex||b.lo.x===ex||b.hi.x===ex)&&{c,...b}}).filter(Boolean).sort((a,b)=>b.spread-a.spread);
+  const net=o=>{const size=+$('size').value||0;return size*o.spread/100*(+$('hours').value||0)/8-size*4*(+$('fee').value||0)/100};
+  const S=window.oppSort, key=[o=>o.c,o=>o.spread,o=>r8(o.lo),o=>r8(o.hi),o=>o.hi.px/o.lo.px,net][S?.i];
+  if(key)opps.sort((a,b)=>S.d*(S.i===0?key(a).localeCompare(key(b)):key(a)-key(b)));
   const total=opps.length;opps.splice(shown);
+  setTimeout(()=>$('opps').querySelectorAll('tr').forEach((tr,i)=>{
+    if(tr.querySelector('.netc'))return;
+    const c=document.createElement(i?'td':'th');c.className='netc';
+    if(i){const o=opps[i-1];if(!o)return;const v=net(o);c.innerHTML=`<span class="${v<0?'down':'up'}">${v<0?'−':''}$${Math.abs(v).toFixed(2)}</span>`}else c.textContent='Net after fees';
+    tr.insertBefore(c,tr.cells[5]||null);
+  }));
   $('more').textContent=total>shown?`Show 20 more (${total-shown} left)`:`All ${total} shown`;
   $('opps').innerHTML='<tr><th>Coin</th><th>Spread</th><th>Long (low)</th><th>Short (high)</th><th>Price gap</th><th>Trade</th></tr>'+opps.map(o=>{const g=(o.hi.px/o.lo.px-1)*100;return`<tr><td data-c="${o.c}"><b>${o.c}</b></td><td class="up">${o.spread.toFixed(4)}%</td><td>${o.lo.x}<br>${pc(r8(o.lo))}<br>$${+o.lo.px.toPrecision(6)}</td><td>${o.hi.x}<br>${pc(r8(o.hi))}<br>$${+o.hi.px.toPrecision(6)}</td><td>${g.toFixed(2)}%${Math.abs(g)>.5?' ⚠':''}</td><td>${go(o.lo.x,o.c,'Long')}<br>${go(o.hi.x,o.c,'Short')}</td></tr>`}).join('');
   detail();
@@ -166,4 +175,64 @@ $('sound').onclick=()=>{ac=ac?null:new AudioContext();$('sound').textContent=ac?
 setInterval(()=>{$('clock').textContent=new Date().toLocaleTimeString('en-US',{timeZone:'Asia/Karachi'})+' PKT';document.querySelectorAll('[data-n]').forEach(e=>e.textContent=left(+e.dataset.n))},1000);
 setInterval(refresh,60000);setInterval(history,300000);
 refresh();history();
-</script></body></html>
+</script><style>th{cursor:pointer;white-space:nowrap}th::after{content:" ⇅";opacity:.6}th[data-s="up"]::after{content:" ▲"}th[data-s="down"]::after{content:" ▼"}</style>
+<script>
+// tap a column heading to sort: first tap highest first (names A first), tap again to reverse
+(()=>{
+const state={};
+const val=td=>{const t=(td?.textContent||'').trim(), m=t.replace(/−/g,'-').match(/-?\$?-?\d[\d,]*(\.\d+)?/);return m?+m[0].replace(/[$,]/g,''):NaN};
+function apply(tb){
+  const k=tb.id||tb.closest('[id]')?.id, st=state[k], heads=tb.querySelectorAll('th');
+  heads.forEach((h,i)=>{const v=st&&st.i===i?(st.d>0?'up':'down'):'';if((h.dataset.s||'')!==v)h.dataset.s=v});
+  if(!st||tb.id==='opps')return;
+  const rows=[...tb.querySelectorAll('tr')].filter(r=>!r.querySelector('th'));
+  const txt=r=>r.cells[st.i]?.textContent.trim()||'';
+  const sorted=[...rows].sort((a,b)=>{const x=val(a.cells[st.i]),y=val(b.cells[st.i]),text=st.i===0&&isNaN(x);
+    return st.d*(text?txt(a).localeCompare(txt(b)):(isNaN(x)?0:x)-(isNaN(y)?0:y))});
+  if(sorted.some((r,i)=>r!==rows[i]))sorted.forEach(r=>r.parentNode.append(r));
+}
+const all=()=>document.querySelectorAll('table').forEach(apply);
+document.addEventListener('click',e=>{
+  const th=e.target.closest('th');if(!th)return;
+  const tb=th.closest('table'), k=tb.id||tb.closest('[id]')?.id, i=th.cellIndex, old=state[k];
+  state[k]={i,d:old&&old.i===i?-old.d:(i===0?1:-1)};
+  if(tb.id==='opps'){window.oppSort=state[k];render()}
+  all();
+});
+new MutationObserver(all).observe(document.body,{childList:true,subtree:true});all();
+})();
+</script>
+<style>
+details.fold>summary{cursor:pointer;font-weight:700;list-style:none}
+details.fold>summary::after{content:" ▾";opacity:.7}details.fold[open]>summary::after{content:" ▴"}
+details.fold:not([open]){padding-top:8px;padding-bottom:8px}
+</style>
+<script>
+// heatmap, alerts and tips stay closed until tapped
+document.querySelectorAll('h2,h3').forEach(h=>{
+  if(!/heatmap|Funding alerts|Tips|Profit calculator|Funding history|Rates across exchanges/i.test(h.textContent))return;
+  const card=h.closest('.card'), d=document.createElement('details'), t=document.createElement('summary');
+  d.className=card.className+' fold';if(card.id)d.id=card.id;
+  t.textContent=h.textContent;h.remove();
+  d.append(t,...card.childNodes);card.replaceWith(d);
+});
+</script>
+<script>
+// search box for "Compare one coin"
+(()=>{
+const sel=document.getElementById('coin'), row=document.createElement('div');
+row.style.cssText='display:flex;gap:6px;margin-bottom:6px';
+row.innerHTML='<input id="cq" placeholder="Search coin, e.g. SOL" aria-label="Search coin" style="flex:1;min-width:0"><button id="cgo" style="width:auto">🔍</button><br>';
+const note=document.createElement('small');
+sel.before(row,note);
+const find=()=>{
+  const q=document.getElementById('cq').value.trim().toUpperCase();if(!q)return;
+  const c=C.includes(q)?q:C.filter(x=>x.startsWith(q)).sort()[0];
+  note.textContent=c?'':'Coin not found. Wait for the data to load, then try again.';
+  if(c)pick(c);
+};
+document.getElementById('cgo').onclick=find;
+document.getElementById('cq').onkeydown=e=>{if(e.key==='Enter')find()};
+})();
+</script>
+</body></html>

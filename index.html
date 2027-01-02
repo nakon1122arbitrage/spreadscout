@@ -46,19 +46,27 @@ nav button{border:0;background:none;color:var(--dim);font-size:.72rem}nav button
 body[data-mode="dex"] :is(.stats,#chartcard,#topcard,.menu a:not([href="dex.html"]):not([href="funding.html"])),body[data-mode="cex"] .menu a[href="dex.html"],body:not([data-mode="mix"]) :is(.bar:has(#addr),.bar:has(#addr)+p,#msg){display:none}
 #list li>.age{display:block!important;font-size:.72rem;color:var(--dim);margin-top:4px;text-align:right}
 @media(min-width:900px){body{padding-left:160px}nav{inset:0 auto 0 0;width:160px;flex-direction:column}.stats{grid-template-columns:repeat(4,1fr)}}
+.tops{display:flex;gap:8px;margin:6px 0}.tops button{flex:1;padding:6px;font-size:.85rem}
+.dotlive{font-size:1.7rem;vertical-align:-3px}
+:root[data-theme="gold"]{--bg:#000;--card:#111;--text:#fff6cc;--dim:#c9b45a;--line:#5c4a00;--acc:#ffd400;--on:#000;color-scheme:dark}
+:root[data-theme="gold"] body{background:#000}
+:root[data-theme="gold"] button,:root[data-theme="gold"] .menu a{background:#000;color:#ffd400;border-color:#ffd400}
+:root[data-theme="gold"] button[aria-pressed="true"],:root[data-theme="gold"] .go{background:#ffd400;color:#000}
 </style>
 </head>
 <body>
 <main>
-<header><h1>📈 Spread<span>Scout</span></h1><div class="live"><b class="up">●</b> Live · every 15s<br><span id="clock"></span></div><button id="theme" style="width:auto" aria-label="Change theme">🌙</button></header>
-<p class="note" id="status">Connecting to exchanges…</p>
+<header><h1>📈 Spread<span>Scout</span></h1><div class="live"><b class="up dotlive">●</b> Live · every 30s<br><span id="clock"></span></div><button id="rf" style="width:auto" aria-label="Refresh now">🔄</button><button id="theme" style="width:auto" aria-label="Change theme">🌙</button></header>
+<div class="tops"><button id="xb" aria-expanded="false">🔗 Exchanges</button><button id="cb" aria-expanded="false">➕ Add coin</button></div>
+<div class="card" id="xp" hidden><p class="note" id="status">Connecting to exchanges…</p></div>
+<div class="card" id="cp" hidden><div class="bar" style="margin-top:8px"><input id="addr" placeholder="Paste token contract address" aria-label="Token contract address" autocomplete="off"><button id="add">Add</button></div>
+<p><small>Contract address only. Never paste a private key or seed phrase.</small></p><p><small id="amsg"></small></p></div>
 <section class="view on" id="v-dash">
 <div class="menu"><a href="tracker.html">📈<br>Tracker</a><a href="funding.html">%<br>Funding</a><a href="pumps.html">🚨<br>Pump history</a><a href="orderbook.html">📚<br>Order books</a><a href="dex.html">🦄<br>DEX pools</a></div>
-<div id="modes"><button data-m="cex">CEX</button><button data-m="dex">DEX</button><button data-m="mix">CEX + DEX</button></div><h2 id="mtitle"></h2><div class="tabs" id="tabs"></div><div class="bar"><input id="q" placeholder="Search coin, e.g. BTC" aria-label="Coin"><button id="fav" aria-pressed="false">★ Saved</button></div><p id="hint"></p><ul id="list"></ul><button id="more">Show more results</button>
+<div id="modes"><button data-m="cex">CEX</button><button data-m="dex">DEX</button><button data-m="mix">CEX + DEX</button></div><h2 id="mtitle"></h2><div class="tabs" id="tabs"></div><div class="bar"><input id="q" placeholder="Search coin, e.g. BTC" aria-label="Coin"><button id="fav" aria-pressed="false">★ Saved</button></div><p id="hint"></p><button id="dir">▼ Highest first</button><ul id="list"></ul><button id="more">Show more results</button>
 <div class="stats" id="stats"></div>
-<div class="card"><h2>🔍 Search and scan</h2><div class="checks" id="checks"></div>
-<div class="bar" style="margin-top:8px"><input id="addr" placeholder="Paste token contract address" aria-label="Token contract address" autocomplete="off"><button id="add">Add</button></div>
-<p><small>Contract address only. Never paste a private key or seed phrase.</small></p>
+<div class="card"><h2>🔍 Search and scan</h2><details id="xsel"><summary>🏦 Select exchanges</summary><div class="checks" id="checks"></div></details>
+
 <p id="msg"></p>
 <details><summary>Filters and settings</summary><div class="filters">
 
@@ -76,7 +84,7 @@ body[data-mode="dex"] :is(.stats,#chartcard,#topcard,.menu a:not([href="dex.html
 <label>Price updates<button id="pause">Pause</button></label>
 </div></details>
 <div class="two"><button class="go" id="scan">⚡ Scan now</button><button id="savecfg">💾 Save settings</button></div></div>
-<div class="card" id="chartcard"><h2 id="ctitle"></h2><div class="big" id="cprice"></div><div class="tabs"><button data-r="1h">1h</button><button data-r="24h">24h</button><button data-r="7d">7d</button><button data-r="30d">30d</button></div><svg id="chart" viewBox="0 0 600 220" preserveAspectRatio="none"></svg><small id="crange"></small></div>
+<div class="card" id="chartcard" hidden><button id="cclose" style="float:right;width:auto" aria-label="Close chart">✕</button><h2 id="ctitle"></h2><div class="big" id="cprice"></div><div class="tabs"><button data-r="1h">1h</button><button data-r="24h">24h</button><button data-r="7d">7d</button><button data-r="30d">30d</button></div><svg id="chart" viewBox="0 0 600 220" preserveAspectRatio="none"></svg><small id="crange"></small></div>
 <div class="card" id="topcard"><h2>⚡ Top arbitrage opportunities</h2><div class="scroll"><table id="top"></table></div><small>Swipe sideways for more. After trading fees only. ⚠ = very large gap or transfer closed, so check first.</small></div>
 
 </section>
@@ -433,7 +441,7 @@ function funding(q,ex,amt,f,min,vol,key){
 }
 const open=new Set();
 let fav=new Set(), favOnly=false;
-const banned=new Set(), DEXES=['Hyperliquid','Aster','Paradex','Extended','Lighter≈','Lighter RH≈','Backpack≈','Orderly≈','Variational','Pacifica≈','dYdX≈','trade.xyz','GMX≈'], TABS={cex:[0,1,2,4,5],dex:[1,2,4,5],mix:[0,1,2,3,4]};
+const banned=new Set(), DEXES=['Hyperliquid','Aster','Paradex','Extended','Lighter≈','Lighter RH≈','Backpack≈','Orderly≈','Variational','Pacifica≈','dYdX≈','trade.xyz','GMX≈'], TABS={cex:[0,1,2,5],dex:[1,2,5],mix:[0,1,2,3]};
 let mode='cex';
 const isDex=x=>DEXES.includes(x);
 const single=x=>mode==='mix'||isDex(x)===(mode==='dex');
@@ -531,7 +539,7 @@ async function dexRefresh(){
   render();
 }
 $('add').onclick=async()=>{
-  const a=$('addr').value.trim(), msg=t=>$('msg').textContent=t;
+  const a=$('addr').value.trim(), msg=t=>$('msg').textContent=$('amsg').textContent=t;
   if(!/^(0x[0-9a-fA-F]{40}|[1-9A-HJ-NP-Za-km-z]{32,44})$/.test(a))return msg('That is not a token contract address.');
   if(tokens.some(t=>same(a,t.a)))return msg('Already added.');
   msg('Searching…');
@@ -589,7 +597,7 @@ function draw(){
       return{...r,sell,fund,left,net:sell*(1-f)/(r.p*(1+f))-1}})
     .filter(r=>r.net*100>=min)
     .sort((x,y)=>(key==='left'?(fut?x.left-y.left:0):y[key]-x[key])||y.net-x.net);
-  $('list').innerHTML=list.slice(0,$('list').classList.contains('all')?40:10).map(r=>{
+  $('list').innerHTML=(window.lowFirst?[...list].reverse():list).slice(0,$('list').classList.contains('all')?40:10).map(r=>{
     const cls=r.net<0?'down':'up';
     return `<li data-s="${r.t}|${r.c}|${r.a}|${r.b}"><div class="row big"><span>${r.c}</span><span class="${cls}">${(r.net*100).toFixed(2)}%</span></div>
     <div class="row"><span>Buy on ${r.a}</span><span>${price(r.p)}</span></div>
@@ -623,6 +631,7 @@ function notify(){
   $('badge').textContent=unread||'';
 }
 async function chart(){
+  if($('chartcard').hidden)return;
   const [iv,n]={'1h':['1m',60],'24h':['15m',96],'7d':['1h',168],'30d':['4h',180]}[cr], coin=cc;
   document.querySelectorAll('[data-r]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.r===cr));
   $('ctitle').textContent=coin+' / USDT';
@@ -655,9 +664,9 @@ $('checks').onchange=e=>{
   for(const k in hist)if(k.startsWith(x+' '))delete hist[k];
   keep('off',[...off]);refresh();
 };
-const theme=t=>{document.documentElement.dataset.theme=t;$('theme').textContent=t==='light'?'☀️':'🌙'};
+const theme=t=>{document.documentElement.dataset.theme=t;$('theme').textContent={light:'☀️',gold:'🟡'}[t]||'🌙'};
 theme(load('theme','dark'));
-$('theme').onclick=()=>{const t=document.documentElement.dataset.theme==='light'?'dark':'light';theme(t);keep('theme',t)};
+$('theme').onclick=()=>{const t={dark:'gold',gold:'light'}[document.documentElement.dataset.theme]||'dark';theme(t);keep('theme',t)};
 $('tz').value=tz;
 $('tz').onchange=()=>{tz=$('tz').value;keep('tz',tz);clock()};
 $('sound').onclick=()=>{ac=ac?null:new AudioContext();$('sound').textContent=ac?'🔔 Sound on':'🔕 Sound off';beep()};
@@ -745,6 +754,68 @@ render();
 loadCoins().then(refresh);
 dexRefresh();
 setInterval(dexRefresh,30000);
+</script>
+<script>
+for(const [b,p,q] of [['xb','xp','cb'],['cb','cp','xb']])document.getElementById(b).onclick=()=>{
+  const e=document.getElementById(p), o=document.getElementById(q);
+  e.hidden=!e.hidden;
+  document.getElementById(q==='cb'?'cp':'xp').hidden=true;
+  document.getElementById(b).setAttribute('aria-expanded',!e.hidden);o.setAttribute('aria-expanded',false);
+};
+// show how many exchanges are connected on the button
+new MutationObserver(()=>{
+  const m=document.getElementById('status').textContent.match(/Live from (.*?) at /);
+  if(m)document.getElementById('xb').textContent=`🔗 Exchanges (${m[1].split(', ').length})`;
+}).observe(document.getElementById('status'),{childList:true,characterData:true,subtree:true});
+</script>
+<script>
+// the chart opens only when a coin card is tapped
+document.getElementById('list').addEventListener('click',e=>{
+  const li=e.target.closest('li');
+  if(!li||!li.dataset.c||e.target.closest('button,a'))return;
+  cc=li.dataset.c;
+  const card=document.getElementById('chartcard');
+  card.hidden=false;
+  document.getElementById('list').before(card);
+  chart();card.scrollIntoView({block:'start',behavior:'smooth'});
+});
+document.getElementById('cclose').onclick=()=>document.getElementById('chartcard').hidden=true;
+</script>
+<script>
+document.getElementById('rf').onclick=async e=>{
+  const b=e.currentTarget;b.disabled=true;b.textContent='⏳';
+  try{await refresh()}finally{b.disabled=false;b.textContent='🔄'}
+};
+</script>
+<script>
+document.getElementById('dir').onclick=e=>{window.lowFirst=!window.lowFirst;e.target.textContent=window.lowFirst?'▲ Lowest first':'▼ Highest first';render()};
+</script>
+<style>th{cursor:pointer;white-space:nowrap}th::after{content:" ⇅";opacity:.6}th[data-s="up"]::after{content:" ▲"}th[data-s="down"]::after{content:" ▼"}</style>
+<script>
+// tap a column heading to sort: first tap highest first (names A first), tap again to reverse
+(()=>{
+const state={};
+const val=td=>{const t=(td?.textContent||'').trim(), m=t.replace(/−/g,'-').match(/-?\$?-?\d[\d,]*(\.\d+)?/);return m?+m[0].replace(/[$,]/g,''):NaN};
+function apply(tb){
+  const k=tb.id||tb.closest('[id]')?.id, st=state[k], heads=tb.querySelectorAll('th');
+  heads.forEach((h,i)=>{const v=st&&st.i===i?(st.d>0?'up':'down'):'';if((h.dataset.s||'')!==v)h.dataset.s=v});
+  if(!st||tb.id==='opps')return;
+  const rows=[...tb.querySelectorAll('tr')].filter(r=>!r.querySelector('th'));
+  const txt=r=>r.cells[st.i]?.textContent.trim()||'';
+  const sorted=[...rows].sort((a,b)=>{const x=val(a.cells[st.i]),y=val(b.cells[st.i]),text=st.i===0&&isNaN(x);
+    return st.d*(text?txt(a).localeCompare(txt(b)):(isNaN(x)?0:x)-(isNaN(y)?0:y))});
+  if(sorted.some((r,i)=>r!==rows[i]))sorted.forEach(r=>r.parentNode.append(r));
+}
+const all=()=>document.querySelectorAll('table').forEach(apply);
+document.addEventListener('click',e=>{
+  const th=e.target.closest('th');if(!th)return;
+  const tb=th.closest('table'), k=tb.id||tb.closest('[id]')?.id, i=th.cellIndex, old=state[k];
+  state[k]={i,d:old&&old.i===i?-old.d:(i===0?1:-1)};
+  if(tb.id==='opps'){window.oppSort=state[k];render()}
+  all();
+});
+new MutationObserver(all).observe(document.body,{childList:true,subtree:true});all();
+})();
 </script>
 </body>
 </html>
