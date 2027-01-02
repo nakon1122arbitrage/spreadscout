@@ -373,15 +373,20 @@ function cexTab(q,ex){
     ${wallet(c,p.x)}</li>`).join('')||'<li>No data from this exchange yet.</li>';
 }
 const openText=(ok,n)=>ok===undefined?`${n} unknown`:`<span class="${ok?'up':'down'}">${n} ${ok?'open':'closed'}</span>`;
-let htxN, xtN, netAt=0;
+let htxN, xtN, lbN, lbD, netAt=0;
 async function loadNets(){
   if(Date.now()-netAt<3e5)return;
   netAt=Date.now();
   await Promise.all([
+    // LBank publishes withdraw status only, no deposit status
+    get('https://api.lbkex.com/v2/withdrawConfigs.do').then(d=>{const m={};for(const o of d.data)(m[o.assetCode.toUpperCase()]||=[]).push(o);lbN=m}).catch(()=>{}),
+    // second public list: used for deposit status only when it really carries a yes/no value
+    get('https://api.lbkex.com/v2/assetConfigs.do').then(d=>{const m={};for(const o of d.data)m[(o.assetCode+'|'+(o.chain||o.chainName||'')).toLowerCase()]=o;lbD=m}).catch(()=>{}),
     get('https://api.huobi.pro/v2/reference/currencies').then(d=>htxN=Object.fromEntries(d.data.map(o=>[o.currency.toUpperCase(),o.chains]))).catch(()=>{}),
     get('https://sapi.xt.com/v4/public/wallet/support/currency').then(d=>xtN=Object.fromEntries(d.result.map(o=>[o.currency.toUpperCase(),o.supportChains]))).catch(()=>{})
   ]);
 }
+const yes=v=>v===true||v==='true'?true:v===false||v==='false'?false:undefined;
 // [network name, deposit open, withdraw open]
 function nets(c,x){
   const m=(l,f)=>l&&l.length?l.map(f):undefined;
@@ -390,6 +395,7 @@ function nets(c,x){
   if(x==='Bitget')return m(gCoins?.[c]?.chains,n=>[n.chain,n.rechargeable==='true',n.withdrawable==='true']);
   if(x==='HTX')return m(htxN?.[c],n=>[n.displayName||n.chain,n.depositStatus==='allowed',n.withdrawStatus==='allowed']);
   if(x==='XT'||x==='XT.com')return m(xtN?.[c],n=>[n.chain,n.depositEnabled,n.withdrawEnabled]);
+  if(x.startsWith('LBank'))return m(lbN?.[c],n=>[n.chain||c,yes(lbD?.[(c+'|'+(n.chain||'')).toLowerCase()]?.canDeposit),yes(n.canWithDraw)]);
   if(x==='WhiteBIT'){
     const k=wbC?.[c]?.networks, d=k?.deposits||[], w=k?.withdraws||[];
     return m([...new Set([...d,...w])],n=>[n,d.includes(n),w.includes(n)]);
@@ -400,7 +406,7 @@ function wallet(c,x){
   const head=t=>`<div class="row"><small>${x}</small><small>${t}</small></div>`;
   if(isDex(x))return head('DEX: uses your wallet');
   const l=nets(c,x);
-  if(l)return head('Networks')+l.map(([n,d,w])=>`<div class="row"><small>• ${safe(n)}</small><small>${openText(!!d,'Deposit')} · ${openText(!!w,'Withdraw')}</small></div>`).join('');
+  if(l)return head('Networks')+l.map(([n,d,w])=>`<div class="row"><small>• ${safe(n)}</small><small>${d===undefined?'Deposit unknown':openText(!!d,'Deposit')} · ${openText(!!w,'Withdraw')}</small></div>`).join('');
   const p=fd[c].find(e=>e.x===x);
   return head(p&&(p.dep!==undefined||p.wd!==undefined)?openText(p.dep,'Deposit')+' · '+openText(p.wd,'Withdraw'):`Not public here. Check in the ${x} app`);
 }
@@ -477,7 +483,7 @@ function stats(){
 // deposit and withdraw dots: green open, red closed, grey unknown
 function dots(c,x){
   const l=nets(c,x), p=(fd[c]||[]).find(e=>e.x===x);
-  const v=l?[l.some(n=>n[1]),l.some(n=>n[2])]:[p?.dep,p?.wd];
+  const v=l?[l.every(n=>n[1]===undefined)?undefined:l.some(n=>n[1]),l.some(n=>n[2])]:[p?.dep,p?.wd];
   return `${x} `+v.map((o,i)=>`<i class="dot ${o===undefined?'':o?'g':'r'}" title="${i?'Withdraw':'Deposit'}"></i>`).join('');
 }
 // every exchange pair for one coin, shown inside the opened card
