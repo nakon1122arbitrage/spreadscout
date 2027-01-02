@@ -97,7 +97,9 @@ add('Lighter futures',async c=>{const u='https://mainnet.zklighter.elliot.ai/api
 for(const k of Object.keys(EX).sort())for(const s of[$('a'),$('b')])s.add(new Option(k));
 const q=new URLSearchParams(location.search);
 $('coin').value=q.get('c')||'BTC';$('a').value=q.get('a')||'Gate spot';$('b').value=q.get('b')||'MEXC spot';
+const missing=['a','b'].filter(k=>q.get(k)&&!EX[q.get(k)]).map(k=>q.get(k));
 if(!$('a').value)$('a').value='Gate spot';if(!$('b').value)$('b').value='MEXC spot';
+if(missing.length){const w=document.createElement('p');w.className='d';w.textContent=missing.join(' and ')+' is not in the tracker yet, so another exchange is selected.';$('msg').after(w)}
 let book={},fr={},coin,tf='1h',run=0;
 const p=x=>+x.toPrecision(6), money=x=>x>=1e3?(x/1e3).toFixed(1)+'K':x.toFixed(2), pc=x=>`<span class="${x<0?'d':'u'}">${x.toFixed(3)}%</span>`;
 // walk the order book level by level; limit is dollars when buying, coins when selling
