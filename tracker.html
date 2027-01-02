@@ -145,14 +145,24 @@ async function networks(name){
     if(x==='KuCoin')return(await get('https://api.kucoin.com/api/v3/currencies/'+c)).data.chains.map(k=>line(k.chainName,k.isDepositEnabled,k.isWithdrawEnabled)).join('<br>');
     if(x==='Bitget')return(await get(BG+'spot/public/coins?coin='+c)).data[0].chains.map(k=>line(k.chain,k.rechargeable==='true',k.withdrawable==='true')).join('<br>');
     if(x==='HTX')return(await get('https://api.huobi.pro/v2/reference/currencies?currency='+c.toLowerCase())).data[0].chains.map(k=>line(k.displayName,k.depositStatus==='allowed',k.withdrawStatus==='allowed')).join('<br>');
+    if(x==='LBank')return(await get('https://api.lbkex.com/v2/assetConfigs.do?assetCode='+c.toLowerCase())).data.map(k=>line(k.chainName,String(k.canDeposit)==='true',String(k.canDraw)==='true')).join('<br>')||'LBank does not list this coin';
+    if(x==='WhiteBIT'){const k=(await get('https://whitebit.com/api/v4/public/assets'))[c].networks,d=k.deposits||[],w=k.withdraws||[];return[...new Set([...d,...w])].map(t=>line(t,d.includes(t),w.includes(t))).join('<br>')}
+    if(x==='XT')return(await get('https://sapi.xt.com/v4/public/wallet/support/currency')).result.find(o=>o.currency.toUpperCase()===c).supportChains.map(k=>line(k.chain,k.depositEnabled,k.withdrawEnabled)).join('<br>');
   }catch{}
   return`Not available here. Check in the ${x} app`;
+}
+function noXfer(a,b){
+  const is=(x,y)=>(a===x&&b===y)||(a===y&&b===x);
+  if(['Binance','Bybit','Kraken'].some(x=>is('KuCoin',x))||is('HTX','Binance'))return '⛔ Transfer blocked between '+a+' and '+b;
+  if(is('KuCoin','OKX'))return '⚠ OKX freezes KuCoin transfers for EU customers';
+  if(a==='Upbit'||b==='Upbit')return '⚠ Upbit: large transfers only with its approved exchanges';
+  return '';
 }
 async function load(){
   coin=$('coin').value.trim().toUpperCase().replace(/[^A-Z0-9]/g,'');const id=++run;book={};fr={};draw();tick();chart();
   for(const s of['a','b'])EX[$(s).value].fr?.(coin).then(r=>{if(id===run){fr[s]=r;draw()}}).catch(()=>{});
   const[a,b]=await Promise.all([networks($('a').value),networks($('b').value)]);
-  if(id===run)$('dw').innerHTML=`<h3>${$('a').value}</h3>${a}<h3 style="margin-top:8px">${$('b').value}</h3>${b}`;
+  if(id===run)$('dw').innerHTML=($('a').value.endsWith('spot')&&$('b').value.endsWith('spot')?`<b class="d">${noXfer($('a').value.split(' ')[0],$('b').value.split(' ')[0])}</b>`:'')+`<h3>${$('a').value}</h3>${a}<h3 style="margin-top:8px">${$('b').value}</h3>${b}`;
 }
 for(const v of[100,500,1000,5000,10000]){const e=document.createElement('button');e.textContent='$'+v;e.onclick=()=>{$('amt').value=v;draw()};$('amts').append(e)}
 for(const t in mins){const e=document.createElement('button');e.textContent=t;e.className=t===tf?'on':'';e.onclick=()=>{tf=t;for(const c of $('tfs').children)c.className=c===e?'on':'';chart()};$('tfs').append(e)}
