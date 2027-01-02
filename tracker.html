@@ -1,0 +1,122 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tracker · SpreadScout</title><style>
+body{margin:0 auto;max-width:600px;padding:10px;background:#07111f;color:#eef5ff;font:14px system-ui}
+.c{background:#0d1b2e;border:1px solid #1d3452;border-radius:12px;padding:10px;margin:8px 0}
+input,select,button{background:#07111f;color:#eef5ff;border:1px solid #1d3452;border-radius:8px;padding:9px;font:inherit;min-width:0}
+.f{display:flex;gap:6px;margin:6px 0}.f>*{flex:1}a{color:#22e27a}h3{margin:0 0 6px;font-size:14px}
+.r{display:flex;justify-content:space-between;padding:2px 4px}.r span{flex:1;text-align:right}.r span:first-child{text-align:left}
+.u{color:#2ee98a}.d{color:#ff5d6c}small{color:#8ea3bf}.on{background:#22e27a;color:#04200f}svg{width:100%;height:150px}
+</style></head><body>
+<a href="./">← Back</a><h2>📈 Tracker</h2>
+<div class="c"><div class="f"><input id="coin" value="BTC" aria-label="Coin"><button id="go" class="on">Load</button></div>
+<div class="f"><select id="a" aria-label="Buy exchange"></select><button id="swap" style="flex:0">⇄</button><select id="b" aria-label="Sell exchange"></select></div><small id="msg"></small></div>
+<div class="c" id="top"></div>
+<div class="c"><h3>Profit calculator</h3><div class="f"><input id="amt" type="number" value="100" aria-label="Amount in dollars"></div><div class="f" id="amts"></div>
+<div class="f"><label><small>Fee % buy</small><br><input id="fa" type="number" value="0.1" style="width:100%"></label><label><small>Fee % sell</small><br><input id="fb" type="number" value="0.1" style="width:100%"></label></div><div id="calc"></div></div>
+<div class="c" id="oa"></div><div class="c" id="ob"></div>
+<div class="c"><h3>Spread history</h3><div class="f" id="tfs"></div><div id="chart"></div></div>
+<div class="c" id="dw"></div>
+<script>
+const $=i=>document.getElementById(i);
+let proxy='';try{proxy=localStorage.getItem('proxy')||''}catch{}
+async function get(u,body){
+  const o=body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:undefined;
+  const j=async x=>{const r=await fetch(x,{...o,signal:AbortSignal.timeout(8000)});if(!r.ok)throw 0;return r.json()};
+  try{return await j(u)}catch(e){if(!proxy||body)throw e;return j(proxy.replace(/\/$/,'')+'?url='+encodeURIComponent(u))}
+}
+const n=l=>l.map(x=>[+x[0],+x[1]]), sz={};
+const BN='https://api.binance.com/api/v3/', BF='https://fapi.binance.com/fapi/v1/', AF='https://fapi.asterdex.com/fapi/v1/', BY='https://api.bybit.com/v5/market/', OK='https://www.okx.com/api/v5/', GT='https://api.gateio.ws/api/v4/', BG='https://api.bitget.com/api/v2/';
+const mins={'1h':[1,60],'6h':[5,72],'24h':[15,96],'7d':[60,168]};
+const bn=base=>({
+  async book(c){const d=await get(base+`depth?symbol=${c}USDT&limit=100`);return{a:n(d.asks),b:n(d.bids)}},
+  async hist(c,m,l){return(await get(base+`klines?symbol=${c}USDT&interval=${m<60?m+'m':'1h'}&limit=${l}`)).map(k=>[+k[0],+k[4]])}});
+const by=cat=>({
+  async book(c){const d=(await get(BY+`orderbook?category=${cat}&symbol=${c}USDT&limit=50`)).result;return{a:n(d.a),b:n(d.b)}},
+  async hist(c,m,l){return(await get(BY+`kline?category=${cat}&symbol=${c}USDT&interval=${m}&limit=${l}`)).result.list.map(k=>[+k[0],+k[4]])}});
+// OKX and Gate futures count contracts, so sizes are converted to coins
+const ok=s=>({
+  async book(c){const id=c+'-USDT'+s;if(s&&!sz[id])sz[id]=+(await get(OK+'public/instruments?instType=SWAP&instId='+id)).data[0].ctVal;const d=(await get(OK+`market/books?instId=${id}&sz=50`)).data[0],k=sz[id]||1,m=l=>l.map(x=>[+x[0],x[1]*k]);return{a:m(d.asks),b:m(d.bids)}},
+  async hist(c,m,l){return(await get(OK+`market/candles?instId=${c}-USDT${s}&bar=${m<60?m+'m':'1H'}&limit=${l}`)).data.map(k=>[+k[0],+k[4]])}});
+const EX={
+  'Binance spot':bn(BN),'Bybit spot':by('spot'),'OKX spot':ok(''),
+  'Gate spot':{async book(c){const d=await get(GT+`spot/order_book?currency_pair=${c}_USDT&limit=50`);return{a:n(d.asks),b:n(d.bids)}},
+    async hist(c,m,l){return(await get(GT+`spot/candlesticks?currency_pair=${c}_USDT&interval=${m<60?m+'m':'1h'}&limit=${l}`)).map(k=>[k[0]*1000,+k[2]])}},
+  'MEXC spot':{...bn('https://api.mexc.com/api/v3/'),async hist(c,m,l){return(await get(`https://api.mexc.com/api/v3/klines?symbol=${c}USDT&interval=${m<60?m+'m':'60m'}&limit=${l}`)).map(k=>[+k[0],+k[4]])}},
+  'KuCoin spot':{async book(c){const d=(await get(`https://api.kucoin.com/api/v1/market/orderbook/level2_100?symbol=${c}-USDT`)).data;return{a:n(d.asks),b:n(d.bids)}},
+    async hist(c,m,l){return(await get(`https://api.kucoin.com/api/v1/market/candles?symbol=${c}-USDT&type=${m<60?m+'min':'1hour'}`)).data.slice(0,l).map(k=>[k[0]*1000,+k[2]])}},
+  'Bitget spot':{async book(c){const d=(await get(BG+`spot/market/orderbook?symbol=${c}USDT&limit=50`)).data;return{a:n(d.asks),b:n(d.bids)}},
+    async hist(c,m,l){return(await get(BG+`spot/market/candles?symbol=${c}USDT&granularity=${m<60?m+'min':'1h'}&limit=${l}`)).data.map(k=>[+k[0],+k[4]])}},
+  'HTX spot':{async book(c){const d=(await get(`https://api.huobi.pro/market/depth?symbol=${c.toLowerCase()}usdt&type=step0`)).tick;return{a:n(d.asks),b:n(d.bids)}},
+    async hist(c,m,l){return(await get(`https://api.huobi.pro/market/history/kline?symbol=${c.toLowerCase()}usdt&period=${m}min&size=${l}`)).data.map(k=>[k.id*1000,k.close])}},
+  'Binance futures':{...bn(BF),fr:async c=>+(await get(BF+`premiumIndex?symbol=${c}USDT`)).lastFundingRate},
+  'Aster futures':{...bn(AF),fr:async c=>+(await get(AF+`premiumIndex?symbol=${c}USDT`)).lastFundingRate},
+  'Bybit futures':{...by('linear'),fr:async c=>+(await get(BY+`tickers?category=linear&symbol=${c}USDT`)).result.list[0].fundingRate},
+  'OKX futures':{...ok('-SWAP'),fr:async c=>+(await get(OK+`public/funding-rate?instId=${c}-USDT-SWAP`)).data[0].fundingRate},
+  'Gate futures':{async book(c){const k=sz['g'+c]||=+(await get(GT+`futures/usdt/contracts/${c}_USDT`)).quanto_multiplier,d=await get(GT+`futures/usdt/order_book?contract=${c}_USDT&limit=50`),m=l=>l.map(x=>[+x.p,x.s*k]);return{a:m(d.asks),b:m(d.bids)}},
+    async hist(c,m,l){return(await get(GT+`futures/usdt/candlesticks?contract=${c}_USDT&interval=${m<60?m+'m':'1h'}&limit=${l}`)).map(k=>[k.t*1000,+k.c])},
+    fr:async c=>+(await get(GT+`futures/usdt/contracts/${c}_USDT`)).funding_rate}
+};
+for(const k in EX)for(const s of[$('a'),$('b')])s.add(new Option(k));
+const q=new URLSearchParams(location.search);
+$('coin').value=q.get('c')||'BTC';$('a').value=q.get('a')||'Gate spot';$('b').value=q.get('b')||'MEXC spot';
+if(!$('a').value)$('a').value='Gate spot';if(!$('b').value)$('b').value='MEXC spot';
+let book={},fr={},coin,tf='1h',run=0;
+const p=x=>+x.toPrecision(6), money=x=>x>=1e3?(x/1e3).toFixed(1)+'K':x.toFixed(2), pc=x=>`<span class="${x<0?'d':'u'}">${x.toFixed(3)}%</span>`;
+// walk the order book level by level; limit is dollars when buying, coins when selling
+function fill(levels,limit,buying){
+  let coins=0,cash=0,left=limit;
+  for(const[price,qty]of levels){const q=Math.min(qty,buying?left/price:left);coins+=q;cash+=q*price;left-=buying?q*price:q;if(left<=limit*1e-9)return{coins,cash,full:true}}
+  return{coins,cash,full:false};
+}
+const table=(id,title,d)=>{
+  const side=(l,cls)=>{let t=0;return l.slice(0,8).map(([pr,qt])=>{t+=pr*qt;return`<div class="r"><span class="${cls}">${p(pr)}</span><span>${money(qt)}</span><span>$${money(pr*qt)}</span></div>`})};
+  $(id).innerHTML=`<h3>${title}</h3>`+(d?`<div class="r"><small>Price</small><small>Qty · Total</small></div>${side(d.a,'d').reverse().join('')}<div class="r"><small>Book spread</small>${pc((d.a[0][0]/d.b[0][0]-1)*100)}</div>${side(d.b,'u').join('')}`:'<small>No data: coin not listed here, or the exchange is blocked.</small>');
+};
+function draw(){
+  const A=book.a,B=book.b;table('oa','Buy on '+$('a').value,A);table('ob','Sell on '+$('b').value,B);
+  if(!A||!B){$('top').innerHTML=$('calc').innerHTML='<small>Waiting for both order books.</small>';return}
+  const ask=A.a[0][0],bid=B.b[0][0],amt=+$('amt').value||0,buy=fill(A.a,amt,true),sell=fill(B.b,buy.coins,false);
+  $('top').innerHTML=`<h3>${coin}/USDT</h3><div class="r"><span>Buy ${p(ask)}</span><span>Sell ${p(bid)}</span></div><div class="r"><small>Shown spread</small>${pc((bid/ask-1)*100)}</div>`;
+  if(!buy.full||!sell.full){$('calc').innerHTML='<b class="d">Not enough orders in the book for this amount.</b>';return}
+  const gross=buy.coins*(bid-ask),sb=amt-buy.coins*ask,ss=buy.coins*bid-sell.cash,f1=amt*$('fa').value/100,f2=sell.cash*$('fb').value/100;
+  const fund=(fr.b||0)*sell.cash-(fr.a||0)*amt, net=gross-sb-ss-f1-f2+fund;
+  const row=(t,v)=>`<div class="r"><small>${t}</small><span class="${v<0?'d':'u'}">${v<0?'−':''}$${Math.abs(v).toFixed(2)}</span></div>`;
+  $('calc').innerHTML=row('Gross profit',gross)+row('Buy fee',-f1)+row('Sell fee',-f2)+row('Slippage buy',-sb)+row('Slippage sell',-ss)+(fr.a!=null||fr.b!=null?row('Funding, one payment each',fund):'')+`<div class="r"><b>Net profit</b><b class="${net<0?'d':'u'}">$${net.toFixed(2)} (${(amt?net/amt*100:0).toFixed(2)}%)</b></div><small>Closing fees and withdrawal or gas fees are not included.</small>`;
+}
+async function tick(){
+  const id=run,[a,b]=await Promise.all(['a','b'].map(s=>EX[$(s).value].book(coin).then(d=>{d.a.sort((x,y)=>x[0]-y[0]);d.b.sort((x,y)=>y[0]-x[0]);return d.a.length&&d.b.length?d:null}).catch(()=>null)));
+  if(id!==run)return;book={a,b};draw();$('msg').textContent='Updated '+new Date().toLocaleTimeString('en-US',{timeZone:'Asia/Karachi'})+' PKT';
+}
+async function chart(){
+  const id=run,t=tf,[m,l]=mins[t];$('chart').innerHTML='<small>Loading…</small>';
+  try{
+    const[x,y]=await Promise.all(['a','b'].map(s=>EX[$(s).value].hist(coin,m,l))),M=new Map(x);
+    const v=y.filter(k=>M.has(k[0])).sort((i,j)=>i[0]-j[0]).map(k=>(k[1]/M.get(k[0])-1)*100);
+    if(id!==run||t!==tf)return;if(v.length<2)throw 0;
+    const lo=Math.min(...v),hi=Math.max(...v),pts=v.map((s,i)=>`${i/(v.length-1)*300},${140-(s-lo)/(hi-lo||1)*130}`).join(' ');
+    $('chart').innerHTML=`<svg viewBox="0 0 300 150" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="#22e27a" stroke-width="1.5"/></svg><small>Now ${v.at(-1).toFixed(3)}% · Average ${(v.reduce((s,z)=>s+z)/v.length).toFixed(3)}% · Max ${hi.toFixed(3)}% · Min ${lo.toFixed(3)}%<br>From candle closing prices, so approximate.</small>`;
+  }catch{if(id===run)$('chart').innerHTML='<small>No history for this pair.</small>'}
+}
+async function networks(name){
+  const[x,type]=name.split(' '),c=coin;if(type==='futures')return'Futures: no coin transfer needed';
+  const line=(t,d,w)=>`• ${String(t).replace(/[<>&]/g,'')}: deposit ${d?'open':'closed'}, withdraw ${w?'open':'closed'}`;
+  try{
+    if(x==='Gate')return(await get(GT+'spot/currencies/'+c)).chains.map(k=>line(k.name,!k.deposit_disabled,!k.withdraw_disabled)).join('<br>');
+    if(x==='KuCoin')return(await get('https://api.kucoin.com/api/v3/currencies/'+c)).data.chains.map(k=>line(k.chainName,k.isDepositEnabled,k.isWithdrawEnabled)).join('<br>');
+    if(x==='Bitget')return(await get(BG+'spot/public/coins?coin='+c)).data[0].chains.map(k=>line(k.chain,k.rechargeable==='true',k.withdrawable==='true')).join('<br>');
+    if(x==='HTX')return(await get('https://api.huobi.pro/v2/reference/currencies?currency='+c.toLowerCase())).data[0].chains.map(k=>line(k.displayName,k.depositStatus==='allowed',k.withdrawStatus==='allowed')).join('<br>');
+  }catch{}
+  return`Not available here. Check in the ${x} app`;
+}
+async function load(){
+  coin=$('coin').value.trim().toUpperCase().replace(/[^A-Z0-9]/g,'');const id=++run;book={};fr={};draw();tick();chart();
+  for(const s of['a','b'])EX[$(s).value].fr?.(coin).then(r=>{if(id===run){fr[s]=r;draw()}}).catch(()=>{});
+  const[a,b]=await Promise.all([networks($('a').value),networks($('b').value)]);
+  if(id===run)$('dw').innerHTML=`<h3>${$('a').value}</h3>${a}<h3 style="margin-top:8px">${$('b').value}</h3>${b}`;
+}
+for(const v of[100,500,1000,5000,10000]){const e=document.createElement('button');e.textContent='$'+v;e.onclick=()=>{$('amt').value=v;draw()};$('amts').append(e)}
+for(const t in mins){const e=document.createElement('button');e.textContent=t;e.className=t===tf?'on':'';e.onclick=()=>{tf=t;for(const c of $('tfs').children)c.className=c===e?'on':'';chart()};$('tfs').append(e)}
+for(const i of['amt','fa','fb'])$(i).oninput=draw;
+$('go').onclick=$('a').onchange=$('b').onchange=load;
+$('swap').onclick=()=>{[$('a').value,$('b').value]=[$('b').value,$('a').value];load()};
+load();setInterval(()=>{if(!document.hidden)tick()},5000);
+</script></body></html>

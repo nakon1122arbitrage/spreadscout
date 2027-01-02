@@ -41,7 +41,7 @@ nav button{border:0;background:none;color:var(--dim);font-size:.72rem}nav button
 #toast{position:fixed;inset:auto 12px 80px;background:var(--card);border:1px solid var(--acc);border-radius:12px;padding:12px;display:none}#toast.show{display:block}
 .menu{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0}.menu a{background:var(--card);border:1px solid var(--acc);border-radius:14px;padding:10px 4px;text-align:center;color:var(--text);text-decoration:none;font-weight:600;font-size:.85rem}
 #tabs{display:grid;grid-template-columns:1fr 1fr}#tabs button{width:100%;border-radius:12px}
-#list:not(.all)>li:nth-child(n+11){display:none}.ban{margin-top:8px}
+#list:not(.all)>li:nth-child(n+11){display:none}.ban{margin-top:8px}#list li:not(.open)>.dw.dw{display:block}.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#8a97a8;margin-right:3px}.dot.g{background:#17c97f}.dot.r{background:#ff4d5e}
 #modes{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:8px 0}
 body[data-mode="dex"] :is(.stats,#chartcard,#topcard,.menu a:not([href="dex.html"]):not([href="funding.html"])),body[data-mode="cex"] .menu a[href="dex.html"],body:not([data-mode="mix"]) :is(.bar:has(#addr),.bar:has(#addr)+p,#msg){display:none}
 #list li>.age{display:block!important;font-size:.72rem;color:var(--dim);margin-top:4px;text-align:right}
@@ -53,7 +53,7 @@ body[data-mode="dex"] :is(.stats,#chartcard,#topcard,.menu a:not([href="dex.html
 <header><h1>📈 Spread<span>Scout</span></h1><div class="live"><b class="up">●</b> Live · every 15s<br><span id="clock"></span></div><button id="theme" style="width:auto" aria-label="Change theme">🌙</button></header>
 <p class="note" id="status">Connecting to exchanges…</p>
 <section class="view on" id="v-dash">
-<div class="menu"><a href="funding.html">%<br>Funding</a><a href="pumps.html">🚨<br>Pump history</a><a href="orderbook.html">📚<br>Order books</a><a href="dex.html">🦄<br>DEX pools</a></div>
+<div class="menu"><a href="tracker.html">📈<br>Tracker</a><a href="funding.html">%<br>Funding</a><a href="pumps.html">🚨<br>Pump history</a><a href="orderbook.html">📚<br>Order books</a><a href="dex.html">🦄<br>DEX pools</a></div>
 <div id="modes"><button data-m="cex">CEX</button><button data-m="dex">DEX</button><button data-m="mix">CEX + DEX</button></div><h2 id="mtitle"></h2><div class="tabs" id="tabs"></div><div class="bar"><input id="q" placeholder="Search coin, e.g. BTC" aria-label="Coin"><button id="fav" aria-pressed="false">★ Saved</button></div><p id="hint"></p><ul id="list"></ul><button id="more">Show more results</button>
 <div class="stats" id="stats"></div>
 <div class="card"><h2>🔍 Search and scan</h2><div class="checks" id="checks"></div>
@@ -462,7 +462,18 @@ function stats(){
     return `<button data-coin="${c}"><b>${c}</b><span>${p?price(p):'…'}</span><span class="${ch<0?'down':'up'}">${ch==null?'':ch.toFixed(2)+'%'}</span></button>`;
   }).join('');
 }
+// deposit and withdraw dots: green open, red closed, grey unknown
+function dots(c,x){
+  const l=nets(c,x), p=(fd[c]||[]).find(e=>e.x===x);
+  const v=l?[l.some(n=>n[1]),l.some(n=>n[2])]:[p?.dep,p?.wd];
+  return `${x} `+v.map((o,i)=>`<i class="dot ${o===undefined?'':o?'g':'r'}" title="${i?'Withdraw':'Deposit'}"></i>`).join('');
+}
 function deco(){
+  document.querySelectorAll('#list li[data-s^="0|"]').forEach(li=>{
+    if(li.querySelector('.dw'))return;
+    const [,c,a,b]=li.dataset.s.split('|');
+    li.insertAdjacentHTML('beforeend',`<div class="dw"><small>Deposit · Withdraw</small><br>Buy: ${dots(c,a)} &nbsp; Sell: ${dots(c,b)}</div>`);
+  });
   $('list').dataset.tab=tab;
   for(const li of $('list').children){
     if(li.dataset.s){const t=mark(li.dataset.s);li.insertAdjacentHTML('beforeend',`<div class="age">⏱ Appeared ${when(t)} · <span data-since="${t}">${age(t)}</span> ago</div>`)}
@@ -472,7 +483,7 @@ function deco(){
     li.dataset.c=c;
     li.dataset.k=tab+t(0)+(tab<4?t(1)+t(2):tab===4?t(1)+t(3):tab===6?c:'');
     li.classList.toggle('open',open.has(li.dataset.k));
-    li.insertAdjacentHTML('beforeend',`<button class="star">${fav.has(c)?'★ Saved':'☆ Save'} ${c}</button> <button class="ban">🚫 Block ${c}</button>`);
+    li.insertAdjacentHTML('beforeend',`<button class="star">${fav.has(c)?'★ Saved':'☆ Save'} ${c}</button> <button class="ban">🚫 Block ${c}</button> <a href="tracker.html?c=${encodeURIComponent(c)}">📈 Tracker</a>`);
   }
   stats();
 }
