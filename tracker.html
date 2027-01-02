@@ -55,7 +55,46 @@ const EX={
     async hist(c,m,l){return(await get(GT+`futures/usdt/candlesticks?contract=${c}_USDT&interval=${m<60?m+'m':'1h'}&limit=${l}`)).map(k=>[k.t*1000,+k.c])},
     fr:async c=>+(await get(GT+`futures/usdt/contracts/${c}_USDT`)).funding_rate}
 };
-for(const k in EX)for(const s of[$('a'),$('b')])s.add(new Option(k));
+// more venues: book(coin) gives {a:[[price,qty]],b:[...]}; history only where coded
+{
+const pq=d=>({a:n(d.asks),b:n(d.bids)});
+const obj=(l,p,q,k=1)=>l.map(x=>[+x[p],x[q]*k]);
+const L=c=>c.toLowerCase();
+const size=async(key,f)=>sz[key]||=+(await f());
+const add=(name,book,hist)=>EX[name]={book,hist};
+const HL='https://api.hyperliquid.xyz/info';
+const hl=(name,pre)=>add(name,async c=>{const l=(await get(HL,{type:'l2Book',coin:pre+c})).levels;return{a:obj(l[1],'px','sz'),b:obj(l[0],'px','sz')}},
+  async(c,m,len)=>(await get(HL,{type:'candleSnapshot',req:{coin:pre+c,interval:m<60?m+'m':'1h',startTime:Date.now()-m*len*6e4,endTime:Date.now()}})).map(k=>[k.t,+k.c]));
+hl('Hyperliquid futures','');hl('trade.xyz futures','xyz:');
+add('Aster spot',async c=>pq(await get(`https://sapi.asterdex.com/api/v1/depth?symbol=${c}USDT&limit=50`)));
+const MX='https://contract.mexc.com/api/v1/contract/';
+add('MEXC futures',async c=>{const k=await size('m'+c,async()=>(await get(MX+`detail?symbol=${c}_USDT`)).data.contractSize),d=(await get(MX+`depth/${c}_USDT`)).data;return{a:obj(d.asks,0,1,k),b:obj(d.bids,0,1,k)}});
+const KF='https://api-futures.kucoin.com/api/v1/';
+add('KuCoin futures',async c=>{const s=(c==='BTC'?'XBT':c)+'USDTM',k=await size('k'+c,async()=>(await get(KF+'contracts/'+s)).data.multiplier),d=(await get(KF+'level2/depth100?symbol='+s)).data;return{a:obj(d.asks,0,1,k),b:obj(d.bids,0,1,k)}});
+const BM=BG+'mix/market/';
+add('Bitget futures',async c=>pq((await get(BM+`merge-depth?productType=usdt-futures&symbol=${c}USDT&limit=50`)).data),
+  async(c,m,len)=>(await get(BM+`candles?productType=usdt-futures&symbol=${c}USDT&granularity=${m<60?m+'m':'1H'}&limit=${len}`)).data.map(k=>[+k[0],+k[4]]));
+const BX='https://open-api.bingx.com/openApi/';
+add('BingX spot',async c=>pq((await get(BX+`spot/v1/market/depth?symbol=${c}-USDT&limit=50`)).data));
+add('BingX futures',async c=>pq((await get(BX+`swap/v2/quote/depth?symbol=${c}-USDT&limit=50`)).data));
+add('HTX futures',async c=>{const u='https://api.hbdm.com/',k=await size('h'+c,async()=>(await get(u+`linear-swap-api/v1/swap_contract_info?contract_code=${c}-USDT`)).data[0].contract_size),d=(await get(u+`linear-swap-ex/market/depth?contract_code=${c}-USDT&type=step0`)).tick;return{a:obj(d.asks,0,1,k),b:obj(d.bids,0,1,k)}});
+for(const[name,s]of[['WhiteBIT spot','_USDT'],['WhiteBIT futures','_PERP']])add(name,async c=>pq(await get(`https://whitebit.com/api/v4/public/orderbook/${c}${s}?limit=50`)));
+add('Kraken spot',async c=>pq(Object.values((await get(`https://api.kraken.com/0/public/Depth?pair=${c}USDT&count=50`)).result)[0]));
+add('Kraken futures',async c=>pq((await get(`https://futures.kraken.com/derivatives/api/v3/orderbook?symbol=PF_${c==='BTC'?'XBT':c}USD`)).orderBook));
+add('Poloniex spot',async c=>{const d=await get(`https://api.poloniex.com/markets/${c}_USDT/orderBook?limit=50`),m=l=>l.flatMap((v,i)=>i%2?[]:[[+v,+l[i+1]]]);return{a:m(d.asks),b:m(d.bids)}});
+add('XT spot',async c=>pq((await get(`https://sapi.xt.com/v4/public/depth?symbol=${L(c)}_usdt&limit=50`)).result));
+add('Upbit spot',async c=>{const u=(await get(`https://api.upbit.com/v1/orderbook?markets=USDT-${c}`))[0].orderbook_units;return{a:obj(u,'ask_price','ask_size'),b:obj(u,'bid_price','bid_size')}});
+add('Phemex futures',async c=>pq((await get(`https://api.phemex.com/md/v2/orderbook?symbol=${c}USDT`)).result.orderbook_p));
+add('Bitunix futures',async c=>pq((await get(`https://fapi.bitunix.com/api/v1/futures/market/depth?symbol=${c}USDT&limit=50`)).data));
+add('LBank spot',async c=>pq((await get(`https://api.lbkex.com/v2/depth.do?symbol=${L(c)}_usdt&size=50`)).data));
+for(const[name,s]of[['Backpack spot','_USDC'],['Backpack futures','_USDC_PERP']])add(name,async c=>pq(await get(`https://api.backpack.exchange/api/v1/depth?symbol=${c}${s}`)));
+add('dYdX futures',async c=>{const d=await get(`https://indexer.dydx.trade/v4/orderbooks/perpetualMarket/${c}-USD`);return{a:obj(d.asks,'price','size'),b:obj(d.bids,'price','size')}});
+add('Paradex futures',async c=>pq(await get(`https://api.prod.paradex.trade/v1/orderbook/${c}-USD-PERP`)));
+add('Extended futures',async c=>{const d=(await get(`https://api.starknet.extended.exchange/api/v1/info/markets/${c}-USD/orderbook`)).data;return{a:obj(d.ask,'price','qty'),b:obj(d.bid,'price','qty')}});
+add('Pacifica futures',async c=>{const l=(await get(`https://api.pacifica.fi/api/v1/book?symbol=${c}`)).data.l;return{a:obj(l[1],'p','a'),b:obj(l[0],'p','a')}});
+add('Lighter futures',async c=>{const u='https://mainnet.zklighter.elliot.ai/api/v1/',id=sz['l'+c]??=(await get(u+'orderBookDetails')).order_book_details.find(x=>x.symbol===c).market_id,d=await get(u+`orderBookOrders?market_id=${id}&limit=50`);return{a:obj(d.asks,'price','remaining_base_amount'),b:obj(d.bids,'price','remaining_base_amount')}});
+}
+for(const k of Object.keys(EX).sort())for(const s of[$('a'),$('b')])s.add(new Option(k));
 const q=new URLSearchParams(location.search);
 $('coin').value=q.get('c')||'BTC';$('a').value=q.get('a')||'Gate spot';$('b').value=q.get('b')||'MEXC spot';
 if(!$('a').value)$('a').value='Gate spot';if(!$('b').value)$('b').value='MEXC spot';
