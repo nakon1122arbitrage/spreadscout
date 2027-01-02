@@ -482,7 +482,7 @@ function dots(c,x){
 }
 // every exchange pair for one coin, shown inside the opened card
 function pairs(g){
-  return `<div><b>All exchange pairs</b>${g.slice(0,30).map(r=>`<div class="row" style="border-top:1px solid var(--line);padding:4px 0"><small>Buy ${r.a} ${price(r.p)}<br>Sell ${r.b} ${price(r.sell)}<br><a href="${trk(r.c,[r.t,r.c,r.a,r.b].join('|'))}">📈 Tracker</a></small><b class="${r.net<0?'down':'up'}">${(r.net*100).toFixed(2)}%</b></div>`).join('')}${g.length>30?`<small>Showing the best 30 of ${g.length}.</small>`:''}</div>`;
+  return `<div><b>All exchange pairs</b>${g.slice(0,30).map(r=>`<div class="row" style="border-top:1px solid var(--line);padding:4px 0"><small>Buy ${r.a} ${price(r.p)}<br>Sell ${r.b} ${price(r.sell)}<br><a href="${trk(r.c,[r.t,r.c,r.a,r.b].join('|'))}">📈 Tracker</a>${r.t==0?warn(r.a,r.b):''}</small><b class="${r.net<0?'down':'up'}">${(r.net*100).toFixed(2)}%</b></div>`).join('')}${g.length>30?`<small>Showing the best 30 of ${g.length}.</small>`:''}</div>`;
 }
 // tracker link that keeps the card's coin and both exchanges (0 spot-spot, 1 spot-futures, 2 futures-futures)
 function trk(c,ds){
@@ -493,11 +493,20 @@ function trk(c,ds){
   }
   return 'tracker.html?'+q;
 }
+// known exchange-to-exchange transfer blocks, checked 2 Jan 2027. Update when rules change.
+function noXfer(a,b){
+  const is=(x,y)=>(a===x&&b===y)||(a===y&&b===x);
+  if(['Binance','Bybit','Kraken'].some(x=>is('KuCoin',x))||is('HTX','Binance'))return '⛔ Transfer blocked between '+a+' and '+b;
+  if(is('KuCoin','OKX'))return '⚠ OKX freezes KuCoin transfers for EU customers';
+  if(a==='Upbit'||b==='Upbit')return '⚠ Upbit: large transfers only with its approved exchanges';
+  return '';
+}
+const warn=(a,b)=>{const t=noXfer(a,b);return t?`<div class="down"><b>${t}</b></div>`:''};
 function deco(){
   document.querySelectorAll('#list li[data-s^="0|"]').forEach(li=>{
     if(li.querySelector('.dw'))return;
     const [,c,a,b]=li.dataset.s.split('|');
-    li.insertAdjacentHTML('beforeend',`<div class="dw"><small>Deposit · Withdraw</small><br>Buy: ${dots(c,a)} &nbsp; Sell: ${dots(c,b)}</div>`);
+    li.insertAdjacentHTML('beforeend',`<div class="dw">${warn(a,b)}<small>Deposit · Withdraw</small><br>Buy: ${dots(c,a)} &nbsp; Sell: ${dots(c,b)}</div>`);
   });
   $('list').dataset.tab=tab;
   for(const li of $('list').children){
